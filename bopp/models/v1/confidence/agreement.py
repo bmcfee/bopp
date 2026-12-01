@@ -14,7 +14,7 @@ type NumAnnotator = Annotated[int, Meta(ge=1)]
 
 
 class ConfidenceByInterAnnotatorAgreement(
-    Struct, tag_field="confidence_type", tag="agreement"
+    Struct, forbid_unknown_fields=True, tag_field="confidence_type", tag="agreement"
 ):
     confidence: Annotated[
         list[ConfidenceItem],

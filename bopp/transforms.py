@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import bisect
 import copy
+import heapq
 import math
 import warnings
 from collections.abc import Callable, Sequence
@@ -9,17 +11,11 @@ from typing import Any, Literal, cast
 
 import msgspec
 
-from ._version import DEFAULT_SCHEMA_VERSION
+from ._version import DEFAULT_SCHEMA_VERSION, __version__
 from .base import BoppBase
-from .core import ensure_annotation_id
+from .core import ensure_annotation_id, validate
 from .exceptions import BoppArgumentError, BoppValidationError
 from .registries import get_registry
-
-_DEFAULT_REGISTRY = get_registry(DEFAULT_SCHEMA_VERSION)
-Pixel = _DEFAULT_REGISTRY["EXTENT_TYPE_REGISTRY"]["pixel"]
-Time = _DEFAULT_REGISTRY["EXTENT_TYPE_REGISTRY"]["time"]
-UniformTimeExtent = _DEFAULT_REGISTRY["EXTENT_TYPE_REGISTRY"]["time_uniform"]
-DerivedAnnotationMetadata = _DEFAULT_REGISTRY["METADATA_TYPE_REGISTRY"]["derived"]
 from .util import (
     EXTENT_AXES_METADATA,
     FRACTION_EXTENT_TAGS,
@@ -136,6 +132,27 @@ class FilterRecord(dict):
 
     def __setattr__(self, name: str, value: Any) -> None:
         self[name] = value
+
+
+def _make_derived_metadata(
+    annotation: BoppBase,
+    transform: str,
+    parameters: dict[str, Any],
+) -> msgspec.Struct:
+    """Instantiate a schema-versioned DerivedAnnotationMetadata struct."""
+    version = getattr(annotation, "bopp_version", DEFAULT_SCHEMA_VERSION)
+    derived_cls = get_registry(version)["METADATA_TYPE_REGISTRY"]["derived"]
+    return derived_cls(
+        transform=transform,
+        parameters=parameters,
+        software=f"bopp=={__version__}",
+    )
+
+
+def _get_extent_cls(annotation: BoppBase, tag: str) -> type[msgspec.Struct]:
+    """Retrieve a schema-versioned extent Struct class."""
+    version = getattr(annotation, "bopp_version", DEFAULT_SCHEMA_VERSION)
+    return get_registry(version)["EXTENT_TYPE_REGISTRY"][tag]
 
 
 def _rebuild_annotation(
@@ -366,7 +383,7 @@ def _rebuild_converted_extent(
         confidence=copy.deepcopy(getattr(annotation, "confidence", msgspec.UNSET)),
         groupings=copy.deepcopy(getattr(annotation, "groupings", msgspec.UNSET)),
         extent=extent_cls(**extent_kwargs),
-        metadata=DerivedAnnotationMetadata(transform=transform, parameters=parameters),
+        metadata=_make_derived_metadata(annotation, transform, parameters),
     )
 
 
@@ -625,9 +642,10 @@ def trim(
         )
 
     new_parents, new_sandbox = _derive_parents_and_sandbox(annotation, "Trimming")
-    derived_metadata = DerivedAnnotationMetadata(
-        transform="trim",
-        parameters={
+    derived_metadata = _make_derived_metadata(
+        annotation,
+        "trim",
+        {
             "start": _trim_bound_parameter(start),
             "end": _trim_bound_parameter(end),
             "target_field": target_field,
@@ -741,7 +759,7 @@ def trim(
                 )
             new_groupings = updated_groupings
 
-        return _rebuild_annotation(
+        rebuilt_tu = _rebuild_annotation(
             annotation,
             parents=new_parents,
             sandbox=new_sandbox,
@@ -751,6 +769,8 @@ def trim(
             confidence=new_confidence,
             groupings=new_groupings,
         )
+        validate(rebuilt_tu, type(rebuilt_tu))
+        return rebuilt_tu
 
     if axis_config is None or not isinstance(extent, msgspec.Struct):
         return _rebuild_annotation(
@@ -957,7 +977,7 @@ def trim(
             )
         new_groupings = updated_groupings
 
-    return _rebuild_annotation(
+    rebuilt = _rebuild_annotation(
         annotation,
         parents=new_parents,
         sandbox=new_sandbox,
@@ -967,6 +987,8 @@ def trim(
         confidence=new_confidence,
         groupings=new_groupings,
     )
+    validate(rebuilt, type(rebuilt))
+    return rebuilt
 
 
 def filter_by(
@@ -1017,7 +1039,7 @@ def filter_by(
 
     >>> import bopp
     >>> ann = bopp.create(
-    ...     media_id="track_1",
+    ...     media_id="track:1",
     ...     payload_type="tag",
     ...     extent_type="time",
     ...     time=[1.0, 2.0, 3.0],
@@ -1038,7 +1060,7 @@ def filter_by(
     Filter multi-column payloads using record attribute access:
 
     >>> ann_mood = bopp.create(
-    ...     media_id="track_1",
+    ...     media_id="track:1",
     ...     payload_type="mood_thayer",
     ...     valence=[0.5, -0.2, 0.8],
     ...     arousal=[0.1, 0.4, -0.3],
@@ -1050,7 +1072,7 @@ def filter_by(
     Cross-facet filtering across extent, payload, confidence, and groupings:
 
     >>> ann_multi = bopp.create(
-    ...     media_id="track_1",
+    ...     media_id="track:1",
     ...     payload_type="tag",
     ...     extent_type="time",
     ...     confidence_type="likelihood",
@@ -1080,9 +1102,10 @@ def filter_by(
         )
 
     new_parents, new_sandbox = _derive_parents_and_sandbox(annotation, "Filtering")
-    derived_metadata = DerivedAnnotationMetadata(
-        transform="filter_by",
-        parameters={"target": target, "facet": facet},
+    derived_metadata = _make_derived_metadata(
+        annotation,
+        "filter_by",
+        {"target": target, "facet": facet},
     )
 
     payload: msgspec.Struct = getattr(annotation, "payload", None)  # type: ignore[assignment]
@@ -1241,6 +1264,91 @@ def filter_by(
     )
 
 
+def _match_intervals_sweep(
+    t_starts: Sequence[float],
+    durations: Sequence[float],
+    target_times: Sequence[float],
+    overlap: Literal["latest", "first", "multiple"],
+) -> tuple[list[float], list[int | None]]:
+    """Sweep-line interval matching for sorted or unsorted queries and intervals."""
+    n_intervals = len(t_starts)
+    starts = [float(s) for s in t_starts]
+    ends = [float(s) + float(d) for s, d in zip(t_starts, durations)]
+    interval_order = sorted(range(n_intervals), key=lambda i: (starts[i], i))
+    query_order = sorted(range(len(target_times)), key=lambda q: target_times[q])
+
+    per_query: list[Sequence[int | None]] = [[] for _ in range(len(target_times))]
+    active: list[tuple[float, float, int]] = []
+    ptr = 0
+
+    for q_idx in query_order:
+        t = target_times[q_idx]
+        while ptr < n_intervals and starts[interval_order[ptr]] - 1e-9 <= t:
+            idx = interval_order[ptr]
+            heapq.heappush(active, (ends[idx], starts[idx], idx))
+            ptr += 1
+        while active and active[0][0] + 1e-9 < t:
+            heapq.heappop(active)
+
+        if not active:
+            per_query[q_idx] = [None]
+        elif overlap == "multiple":
+            per_query[q_idx] = sorted(item[2] for item in active)
+        elif overlap == "first":
+            best = min(active, key=lambda item: (item[1], item[2]))
+            per_query[q_idx] = [best[2]]
+        else:  # overlap == "latest"
+            best = max(active, key=lambda item: (item[1], item[2]))
+            per_query[q_idx] = [best[2]]
+
+    out_times: list[float] = []
+    matched: list[int | None] = []
+    for q_idx, t in enumerate(target_times):
+        for m in per_query[q_idx]:
+            out_times.append(t)
+            matched.append(m)
+    return out_times, matched
+
+
+def _match_points_bisect(
+    src_times: Sequence[float],
+    target_times: Sequence[float],
+    method: Literal["previous", "nearest"],
+) -> list[int | None]:
+    """O((N + M) log N) point-in-time matching via binary search."""
+    sorted_pts = sorted((float(st), i) for i, st in enumerate(src_times))
+    sorted_t = [st for st, _ in sorted_pts]
+    sorted_idx = [i for _, i in sorted_pts]
+    n_pts = len(sorted_t)
+    matched: list[int | None] = []
+
+    for t in target_times:
+        if method == "previous":
+            pos = bisect.bisect_right(sorted_t, t) - 1
+            matched.append(None if pos < 0 else sorted_idx[pos])
+        else:  # method == "nearest"
+            pos = bisect.bisect_left(sorted_t, t)
+            if pos == 0:
+                matched.append(sorted_idx[0])
+            elif pos == n_pts:
+                first_left = bisect.bisect_left(sorted_t, sorted_t[-1])
+                matched.append(sorted_idx[first_left])
+            else:
+                left_t = sorted_t[pos - 1]
+                right_t = sorted_t[pos]
+                d_left = abs(left_t - t)
+                d_right = abs(right_t - t)
+                if d_left < d_right:
+                    first_left = bisect.bisect_left(sorted_t, left_t)
+                    matched.append(sorted_idx[first_left])
+                elif d_right < d_left:
+                    matched.append(sorted_idx[pos])
+                else:
+                    first_left = bisect.bisect_left(sorted_t, left_t)
+                    matched.append(min(sorted_idx[first_left], sorted_idx[pos]))
+    return matched
+
+
 def _validate_fill_values(
     struct: msgspec.Struct,
     fill_map: dict[str, Any],
@@ -1322,7 +1430,7 @@ def to_times(
 
     >>> import bopp
     >>> ann = bopp.create(
-    ...     media_id="track_1",
+    ...     media_id="track:1",
     ...     payload_type="tag",
     ...     extent_type="time_interval",
     ...     time=[0.0, 2.0],
@@ -1346,7 +1454,7 @@ def to_times(
     Resample point events using previous-neighbor lookup:
 
     >>> points = bopp.create(
-    ...     media_id="track_1",
+    ...     media_id="track:1",
     ...     payload_type="chord",
     ...     extent_type="time",
     ...     time=[0.0, 2.0],
@@ -1359,7 +1467,7 @@ def to_times(
     Handling gaps with a fill value:
 
     >>> intervals = bopp.create(
-    ...     media_id="track_1",
+    ...     media_id="track:1",
     ...     payload_type="tag",
     ...     extent_type="time_interval",
     ...     time=[1.0],
@@ -1394,9 +1502,10 @@ def to_times(
 
     # Lineage tracking
     new_parents, new_sandbox = _derive_parents_and_sandbox(annotation, "Converting")
-    derived_metadata = DerivedAnnotationMetadata(
-        transform="to_times",
-        parameters={
+    derived_metadata = _make_derived_metadata(
+        annotation,
+        "to_times",
+        {
             "sample_rate": sample_rate,
             "method": method,
             "overlap": overlap,
@@ -1509,8 +1618,9 @@ def to_times(
         target_times = [t_min + i * step for i in range(n_steps)]
 
     # If target_times is empty, return empty times extent
+    time_cls = _get_extent_cls(annotation, "time")
     if not target_times:
-        new_extent = Time(time=[], disjoint=True, exhaustive=False)
+        new_extent = time_cls(time=[], disjoint=True, exhaustive=False)
         new_payload = _subset_struct_lists(payload, [])
         new_confidence = _subset_struct_lists(confidence, [])
         new_groupings = _subset_groupings(groupings, [])
@@ -1554,28 +1664,9 @@ def to_times(
     ):
         t_starts = extent.time  # type: ignore[union-attr]
         durations = extent.duration  # type: ignore[union-attr]
-
-        for t in target_times:
-            # An interval covers t if t_start <= t <= t_start + duration
-            covers = [
-                i
-                for i, (ts, dur) in enumerate(zip(t_starts, durations))
-                if ts - 1e-9 <= t <= ts + dur + 1e-9
-            ]
-            if not covers:
-                out_times.append(t)
-                matched_indices.append(None)
-            elif overlap == "multiple":
-                for idx in covers:
-                    out_times.append(t)
-                    matched_indices.append(idx)
-            elif overlap == "first":
-                out_times.append(t)
-                matched_indices.append(min(covers, key=lambda i: t_starts[i]))
-            else:  # overlap == "latest"
-                out_times.append(t)
-                matched_indices.append(max(covers, key=lambda i: t_starts[i]))
-
+        out_times, matched_indices = _match_intervals_sweep(
+            t_starts, durations, target_times, overlap
+        )
     else:
         if extent_tag == "time_uniform":
             st_val = float(extent.start_time)  # type: ignore[union-attr]
@@ -1583,22 +1674,8 @@ def to_times(
             src_times = [st_val + i * sp_val for i in range(n_source_obs)]
         else:
             src_times = extent.time  # type: ignore[union-attr]
-        for t in target_times:
-            if method == "previous":
-                prev_candidates = [i for i, st in enumerate(src_times) if st <= t]
-                if not prev_candidates:
-                    out_times.append(t)
-                    matched_indices.append(None)
-                else:
-                    best_idx = prev_candidates[-1]
-                    out_times.append(t)
-                    matched_indices.append(best_idx)
-            else:  # method == "nearest"
-                best_idx = min(
-                    range(len(src_times)), key=lambda i: abs(src_times[i] - t)
-                )
-                out_times.append(t)
-                matched_indices.append(best_idx)
+        out_times = list(target_times)
+        matched_indices = _match_points_bisect(src_times, target_times, method)
 
     # Validate fill_value if any gaps occurred
     if None in matched_indices:
@@ -1614,7 +1691,7 @@ def to_times(
     )
     new_groupings = _resample_groupings(groupings, matched_indices, grouping_fill_map)
     is_disj = len(set(out_times)) == len(out_times)
-    new_extent = Time(time=out_times, disjoint=is_disj, exhaustive=False)
+    new_extent = time_cls(time=out_times, disjoint=is_disj, exhaustive=False)
 
     if new_groupings not in (None, msgspec.UNSET):
         new_groupings = [
@@ -1682,7 +1759,7 @@ def sort(
 
     >>> import bopp
     >>> ann = bopp.create(
-    ...     media_id="track_1",
+    ...     media_id="track:1",
     ...     payload_type="tag",
     ...     extent_type="time",
     ...     time=[3.0, 1.0, 2.0],
@@ -1703,7 +1780,7 @@ def sort(
     Sort by grouping layer with tie-breaking on extent time:
 
     >>> ann_multi = bopp.create(
-    ...     media_id="track_1",
+    ...     media_id="track:1",
     ...     payload_type="tag",
     ...     extent_type="time",
     ...     time=[1.5, 0.5, 2.0, 1.0],
@@ -1782,9 +1859,10 @@ def sort(
     n_obs = len(next(iter(source_cols.values()), []))
 
     new_parents, new_sandbox = _derive_parents_and_sandbox(annotation, "Sorting")
-    derived_metadata = DerivedAnnotationMetadata(
-        transform="sort",
-        parameters={
+    derived_metadata = _make_derived_metadata(
+        annotation,
+        "sort",
+        {
             "by": by if isinstance(by, list) else list(by_list),
             "ascending": (
                 ascending
@@ -1968,7 +2046,7 @@ def shift(
 
     >>> import bopp
     >>> ann = bopp.create(
-    ...     media_id="track_1",
+    ...     media_id="track:1",
     ...     payload_type="tag",
     ...     extent_type="time_interval",
     ...     time=[0.0, 2.0],
@@ -1984,7 +2062,7 @@ def shift(
     Shift a 2D pixel_box extent along x and y via dictionary:
 
     >>> ann_box = bopp.create(
-    ...     media_id="image_1",
+    ...     media_id="image:1",
     ...     payload_type="tag",
     ...     extent_type="pixel_box",
     ...     x=[10.0],
@@ -2002,7 +2080,7 @@ def shift(
     Shift a rational score extent by a Fraction or reduced pair:
 
     >>> ann_score = bopp.create(
-    ...     media_id="score_1",
+    ...     media_id="score:1",
     ...     payload_type="tag",
     ...     extent_type="score_quarter",
     ...     quarter=[[0, 1], [1, 2]],
@@ -2066,14 +2144,15 @@ def shift(
             tu_updates["max_time"] = float(old_max) + disp_f
 
         new_extent = msgspec.structs.replace(extent, **tu_updates)
-        derived_metadata = DerivedAnnotationMetadata(
-            transform="shift",
-            parameters={
+        derived_metadata = _make_derived_metadata(
+            annotation,
+            "shift",
+            {
                 "displacement": disp_f,
                 "target_field": target_field or "time",
             },
         )
-        return _rebuild_annotation(
+        rebuilt_tu = _rebuild_annotation(
             annotation,
             parents=new_parents,
             sandbox=new_sandbox,
@@ -2083,6 +2162,8 @@ def shift(
             confidence=copy.deepcopy(getattr(annotation, "confidence", msgspec.UNSET)),
             groupings=copy.deepcopy(getattr(annotation, "groupings", msgspec.UNSET)),
         )
+        validate(rebuilt_tu, type(rebuilt_tu))
+        return rebuilt_tu
 
     extent_updates: dict[str, list[Any]] = {}
     scalar_updates: dict[str, Any] = {}
@@ -2193,9 +2274,10 @@ def shift(
         if isinstance(displacement, dict)
         else _trim_bound_parameter(displacement)
     )
-    derived_metadata = DerivedAnnotationMetadata(
-        transform="shift",
-        parameters={
+    derived_metadata = _make_derived_metadata(
+        annotation,
+        "shift",
+        {
             "displacement": serializable_disp,
             "target_field": (
                 resolved_field if not isinstance(displacement, dict) else None
@@ -2203,7 +2285,7 @@ def shift(
         },
     )
 
-    return _rebuild_annotation(
+    rebuilt = _rebuild_annotation(
         annotation,
         parents=new_parents,
         sandbox=new_sandbox,
@@ -2213,6 +2295,8 @@ def shift(
         confidence=copy.deepcopy(getattr(annotation, "confidence", msgspec.UNSET)),
         groupings=copy.deepcopy(getattr(annotation, "groupings", msgspec.UNSET)),
     )
+    validate(rebuilt, type(rebuilt))
+    return rebuilt
 
 
 def union(
@@ -2256,7 +2340,7 @@ def union(
 
     >>> import bopp
     >>> ann1 = bopp.create(
-    ...     media_id="track_1",
+    ...     media_id="track:1",
     ...     payload_type="tag",
     ...     extent_type="time_interval",
     ...     time=[0.0, 2.0],
@@ -2264,7 +2348,7 @@ def union(
     ...     value=["intro", "verse"],
     ... )
     >>> ann2 = bopp.create(
-    ...     media_id="track_1",
+    ...     media_id="track:1",
     ...     payload_type="tag",
     ...     extent_type="time_interval",
     ...     time=[4.0],
@@ -2534,7 +2618,26 @@ def union(
         )
         total_n = len(next(iter(e_updates.values()), []))
         new_disjoint = is_disjoint(candidate_extent)
-        new_exhaustive = is_exhaustive(candidate_extent, N=total_n)
+        is_continuous_point = (
+            bool(specs)
+            and all(spec["kind"] == "point" for spec in specs)
+            and first_e_tag != "text"
+        )
+        has_any_explicit_bound = any(
+            getattr(getattr(a, "extent", None), spec[attr], msgspec.UNSET)
+            not in (None, msgspec.UNSET)
+            for a in anns
+            for spec in specs
+            for attr in ("min_attr", "max_attr")
+        )
+        all_exhaustive = all(
+            getattr(getattr(a, "extent", None), "exhaustive", False) is True
+            for a in anns
+        )
+        if is_continuous_point and not has_any_explicit_bound and not all_exhaustive:
+            new_exhaustive = False
+        else:
+            new_exhaustive = is_exhaustive(candidate_extent, N=total_n)
         new_extent = msgspec.structs.replace(
             candidate_extent, disjoint=new_disjoint, exhaustive=new_exhaustive
         )
@@ -2592,9 +2695,10 @@ def union(
     else:
         new_sandbox = msgspec.UNSET
 
-    derived_metadata = DerivedAnnotationMetadata(
-        transform="union",
-        parameters={},
+    derived_metadata = _make_derived_metadata(
+        first,
+        "union",
+        {},
     )
 
     return _rebuild_annotation(
@@ -2662,7 +2766,7 @@ def to_uniform_times(
 
     >>> import bopp
     >>> ann = bopp.create(
-    ...     media_id="track_1",
+    ...     media_id="track:1",
     ...     payload_type="tag",
     ...     extent_type="time_interval",
     ...     time=[0.0, 2.0],
@@ -2842,18 +2946,9 @@ def to_uniform_times(
     ):
         t_starts = extent.time  # type: ignore[union-attr]
         durations = extent.duration  # type: ignore[union-attr]
-        for t in target_times:
-            covers = [
-                i
-                for i, (ts, dur) in enumerate(zip(t_starts, durations))
-                if ts - 1e-9 <= t <= ts + dur + 1e-9
-            ]
-            if not covers:
-                matched_indices.append(None)
-            elif overlap == "first":
-                matched_indices.append(min(covers, key=lambda i: t_starts[i]))
-            else:  # overlap == "latest"
-                matched_indices.append(max(covers, key=lambda i: t_starts[i]))
+        _, matched_indices = _match_intervals_sweep(
+            t_starts, durations, target_times, overlap
+        )
     else:
         if extent_tag == "time_uniform":
             st_val = float(extent.start_time)  # type: ignore[union-attr]
@@ -2861,20 +2956,7 @@ def to_uniform_times(
             src_times = [st_val + i * sp_val for i in range(n_source_obs)]
         else:
             src_times = extent.time  # type: ignore[union-attr]
-        for t in target_times:
-            if method == "previous":
-                prev_candidates = [i for i, st in enumerate(src_times) if st <= t]
-                if not prev_candidates:
-                    matched_indices.append(None)
-                else:
-                    matched_indices.append(
-                        max(prev_candidates, key=lambda i: src_times[i])
-                    )
-            else:  # method == "nearest"
-                best_idx = min(
-                    range(len(src_times)), key=lambda i: abs(src_times[i] - t)
-                )
-                matched_indices.append(best_idx)
+        matched_indices = _match_points_bisect(src_times, target_times, method)
 
     if None in matched_indices:
         _validate_fill_values(payload, payload_fill_map, "payload")
@@ -2889,7 +2971,8 @@ def to_uniform_times(
     )
     new_groupings = _resample_groupings(groupings, matched_indices, grouping_fill_map)
 
-    candidate_extent = UniformTimeExtent(
+    uniform_extent_cls = _get_extent_cls(annotation, "time_uniform")
+    candidate_extent = uniform_extent_cls(
         start_time=float(actual_start),
         sampling_period=float(step),
         disjoint=True,
@@ -2901,9 +2984,10 @@ def to_uniform_times(
     new_extent = msgspec.structs.replace(candidate_extent, exhaustive=tu_exh)
 
     new_parents, new_sandbox = _derive_parents_and_sandbox(annotation, "Converting")
-    derived_metadata = DerivedAnnotationMetadata(
-        transform="to_uniform_times",
-        parameters={
+    derived_metadata = _make_derived_metadata(
+        annotation,
+        "to_uniform_times",
+        {
             "sampling_period": step,
             "start_time": actual_start,
             "end_time": actual_end,
@@ -2976,7 +3060,7 @@ def to_pixels(
 
     >>> import bopp
     >>> ann = bopp.create(
-    ...     media_id="frame_1",
+    ...     media_id="frame:1",
     ...     payload_type="tag",
     ...     extent_type="pixel_box",
     ...     x=[0.0, 100.0],
@@ -3100,45 +3184,52 @@ def to_pixels(
                 out_y.append(qy)
                 matched_indices.append(all_indices[-1])
     elif extent_tag == "pixel_box":
-        bx_list = extent.x  # type: ignore[union-attr]
-        bw_list = extent.width  # type: ignore[union-attr]
-        by_list = extent.y  # type: ignore[union-attr]
-        bh_list = extent.height  # type: ignore[union-attr]
-        for qx, qy in zip(target_x, target_y):
-            covers = [
-                i
-                for i, (bx, bw, by, bh) in enumerate(
-                    zip(bx_list, bw_list, by_list, bh_list)
-                )
-                if bx - 1e-9 <= qx <= bx + bw + 1e-9
-                and by - 1e-9 <= qy <= by + bh + 1e-9
-            ]
+        bx_list = [float(v) for v in extent.x]  # type: ignore[union-attr]
+        bw_list = [float(v) for v in extent.width]  # type: ignore[union-attr]
+        by_list = [float(v) for v in extent.y]  # type: ignore[union-attr]
+        bh_list = [float(v) for v in extent.height]  # type: ignore[union-attr]
+        bx_ends = [bx + bw for bx, bw in zip(bx_list, bw_list)]
+        by_ends = [by + bh for by, bh in zip(by_list, bh_list)]
+        box_order = sorted(range(len(bx_list)), key=lambda i: (bx_list[i], i))
+        query_order = sorted(range(len(target_x)), key=lambda q: target_x[q])
+        per_query_px: list[list[int | None]] = [[] for _ in range(len(target_x))]
+        active_boxes: list[tuple[float, int]] = []
+        b_ptr = 0
+        for q_idx in query_order:
+            qx = target_x[q_idx]
+            qy = target_y[q_idx]
+            while b_ptr < len(box_order) and bx_list[box_order[b_ptr]] - 1e-9 <= qx:
+                b_i = box_order[b_ptr]
+                heapq.heappush(active_boxes, (bx_ends[b_i], b_i))
+                b_ptr += 1
+            while active_boxes and active_boxes[0][0] + 1e-9 < qx:
+                heapq.heappop(active_boxes)
+            covers = sorted(
+                b_i
+                for _, b_i in active_boxes
+                if by_list[b_i] - 1e-9 <= qy <= by_ends[b_i] + 1e-9
+            )
             if not covers:
-                out_x.append(qx)
-                out_y.append(qy)
-                matched_indices.append(None)
+                per_query_px[q_idx] = [None]
             elif overlap == "multiple":
-                for idx in covers:
-                    out_x.append(qx)
-                    out_y.append(qy)
-                    matched_indices.append(idx)
+                per_query_px[q_idx] = list(covers)
             elif overlap == "first":
-                out_x.append(qx)
-                out_y.append(qy)
-                matched_indices.append(covers[0])
+                per_query_px[q_idx] = [covers[0]]
             else:  # overlap == "latest"
+                per_query_px[q_idx] = [covers[-1]]
+        for qx, qy, matches_q in zip(target_x, target_y, per_query_px):
+            for m in matches_q:
                 out_x.append(qx)
                 out_y.append(qy)
-                matched_indices.append(covers[-1])
+                matched_indices.append(m)
     else:  # extent_tag == "pixel"
         px_list = extent.x  # type: ignore[union-attr]
         py_list = extent.y  # type: ignore[union-attr]
+        coord_map: dict[tuple[float, float], list[int]] = {}
+        for i, (px, py) in enumerate(zip(px_list, py_list)):
+            coord_map.setdefault((float(px), float(py)), []).append(i)
         for qx, qy in zip(target_x, target_y):
-            matches = [
-                i
-                for i, (px, py) in enumerate(zip(px_list, py_list))
-                if px == qx and py == qy
-            ]
+            matches = coord_map.get((qx, qy), [])
             if not matches:
                 out_x.append(qx)
                 out_y.append(qy)
@@ -3171,7 +3262,8 @@ def to_pixels(
     new_groupings = _resample_groupings(groupings, matched_indices, grouping_fill_map)
 
     is_disj = len(set(zip(out_x, out_y))) == len(out_x)
-    new_extent = Pixel(x=out_x, y=out_y, disjoint=is_disj, exhaustive=False)
+    pixel_cls = _get_extent_cls(annotation, "pixel")
+    new_extent = pixel_cls(x=out_x, y=out_y, disjoint=is_disj, exhaustive=False)
 
     if new_groupings not in (None, msgspec.UNSET):
         new_groupings = [
@@ -3180,9 +3272,10 @@ def to_pixels(
         ]
 
     new_parents, new_sandbox = _derive_parents_and_sandbox(annotation, "Converting")
-    derived_metadata = DerivedAnnotationMetadata(
-        transform="to_pixels",
-        parameters={"overlap": overlap},
+    derived_metadata = _make_derived_metadata(
+        annotation,
+        "to_pixels",
+        {"overlap": overlap},
     )
 
     return _rebuild_annotation(

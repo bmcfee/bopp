@@ -8,7 +8,7 @@ from typing import Annotated
 from msgspec import UNSET, Meta, Struct, UnsetType
 
 
-class Time(Struct, tag_field="extent_type", tag="time"):
+class Time(Struct, forbid_unknown_fields=True, tag_field="extent_type", tag="time"):
     time: Annotated[list[float], Meta(description="An array of time values.")]
     disjoint: Annotated[
         bool, Meta(description="Indicates whether all time values are unique.")

@@ -84,5 +84,6 @@
     "radius",
     "disjoint",
     "exhaustive"
-  ]
+  ],
+  "additionalProperties": false
 }

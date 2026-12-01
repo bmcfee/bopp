@@ -20,7 +20,10 @@ type Radiu = Annotated[float, Meta(ge=0.0)]
 
 
 class SphericalTimeIntervalExtent(
-    Struct, tag_field="extent_type", tag="spherical_time_interval"
+    Struct,
+    forbid_unknown_fields=True,
+    tag_field="extent_type",
+    tag="spherical_time_interval",
 ):
     """
     Spatiotemporal interval coordinates in spherical space with start times and durations.

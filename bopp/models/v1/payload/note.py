@@ -10,7 +10,9 @@ from msgspec import Meta, Struct
 type ValueItem = Annotated[str, Meta(pattern="^[A-G]([b♭]*|𝄫|[#♯]*|𝄪|♮)-?[0-9]+$")]
 
 
-class NotePayload(Struct, tag_field="payload_type", tag="note"):
+class NotePayload(
+    Struct, forbid_unknown_fields=True, tag_field="payload_type", tag="note"
+):
     value: Annotated[
         list[ValueItem],
         Meta(

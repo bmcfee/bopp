@@ -267,7 +267,8 @@ def resolve_extensions(
     resolution is equivalent as long as the extension type's serialization and deserialization
     are strictly lossless and well-defined.
 
-    Enforcing `strict=True` ensures that:
+    Enforcing ``strict=True`` ensures that:
+
     1. Many implicit type coercions (such as string to float) are rejected. Lossless
        integer-to-float promotion remains permitted, so canonical wire types are still required.
     2. Data types remain predictable across environments that possess the extension schema

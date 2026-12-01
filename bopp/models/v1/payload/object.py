@@ -8,7 +8,9 @@ from typing import Annotated, Any
 from msgspec import UNSET, Meta, Struct, UnsetType
 
 
-class ObjectPayload(Struct, tag_field="payload_type", tag="object"):
+class ObjectPayload(
+    Struct, forbid_unknown_fields=True, tag_field="payload_type", tag="object"
+):
     value: Annotated[
         list[dict[str, Any]],
         Meta(description="Annotations consisting of structured object data"),

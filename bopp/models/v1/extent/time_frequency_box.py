@@ -16,7 +16,12 @@ type FreqMinItem = Annotated[float, Meta(ge=0.0)]
 type FreqMaxItem = Annotated[float, Meta(ge=0.0)]
 
 
-class TimeFrequencyBoxExtent(Struct, tag_field="extent_type", tag="time_frequency_box"):
+class TimeFrequencyBoxExtent(
+    Struct,
+    forbid_unknown_fields=True,
+    tag_field="extent_type",
+    tag="time_frequency_box",
+):
     time: Annotated[list[float], Meta(description="Array of start times in seconds.")]
     duration: Annotated[
         list[DurationItem], Meta(description="Array of box durations in seconds.")

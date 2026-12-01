@@ -11,7 +11,10 @@ type DurationItem = Annotated[float, Meta(ge=0.0)]
 
 
 class CartesianTimeIntervalExtent(
-    Struct, tag_field="extent_type", tag="cartesian_time_interval"
+    Struct,
+    forbid_unknown_fields=True,
+    tag_field="extent_type",
+    tag="cartesian_time_interval",
 ):
     """
     Spatiotemporal interval coordinates in Cartesian space with start times and durations.

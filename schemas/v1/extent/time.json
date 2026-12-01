@@ -36,5 +36,6 @@
     "time",
     "disjoint",
     "exhaustive"
-  ]
+  ],
+  "additionalProperties": false
 }

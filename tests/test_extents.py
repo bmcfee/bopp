@@ -107,8 +107,8 @@ def test_pixel_validation():
     )
     assert validate(ann) is True
 
-    # Missing y raises TypeError at construction
-    with pytest.raises(TypeError):
+    # Missing y raises BoppArgumentError at construction
+    with pytest.raises(BoppArgumentError):
         create(
             media_id="audio:pixel",
             payload_type="tag",
@@ -130,15 +130,28 @@ def test_text_and_text_interval_constraints():
     assert validate(ann_text) is True
 
     # Invalid negative offset rejects on validation
-    bad_text = create(
-        media_id="doc:bad_text",
-        payload_type="tag",
-        extent_type="text",
-        offset=[-1],
-        value=["bad"],
-    )
-    with pytest.raises(BoppValidationError):
-        validate(bad_text)
+    for bad_kwargs in (
+        {"extent_type": "text", "offset": [-1]},
+        {"extent_type": "text_interval", "offset": [0], "length": [-2]},
+        {"extent_type": "text", "offset": [0], "min_offset": -1},
+        {
+            "extent_type": "text_interval",
+            "offset": [0],
+            "length": [5],
+            "max_offset": -1,
+        },
+    ):
+        kwargs = {
+            "media_id": "doc:bad",
+            "payload_type": "tag",
+            "value": ["bad"],
+            **bad_kwargs,
+        }
+        with pytest.raises(BoppValidationError):
+            create(**kwargs)
+        bad_ann = create(validate=False, **kwargs)
+        with pytest.raises(BoppValidationError):
+            validate(bad_ann)
 
     # Valid text_interval
     ann_ti = create(
@@ -150,42 +163,6 @@ def test_text_and_text_interval_constraints():
         value=["span1", "span2"],
     )
     assert validate(ann_ti) is True
-
-    # Invalid negative length rejects on validation
-    bad_ti = create(
-        media_id="doc:bad_ti",
-        payload_type="tag",
-        extent_type="text_interval",
-        offset=[0],
-        length=[-2],
-        value=["bad"],
-    )
-    with pytest.raises(BoppValidationError):
-        validate(bad_ti)
-
-    # Invalid negative bound rejects on validation
-    bad_text_min_offset = create(
-        media_id="doc:bad_text_bound",
-        payload_type="tag",
-        extent_type="text",
-        offset=[0],
-        min_offset=-1,
-        value=["bad"],
-    )
-    with pytest.raises(BoppValidationError):
-        validate(bad_text_min_offset)
-
-    bad_ti_max_offset = create(
-        media_id="doc:bad_ti_bound",
-        payload_type="tag",
-        extent_type="text_interval",
-        offset=[0],
-        length=[5],
-        max_offset=-1,
-        value=["bad"],
-    )
-    with pytest.raises(BoppValidationError):
-        validate(bad_ti_max_offset)
 
 
 def test_spherical_range_constraints():
@@ -201,58 +178,6 @@ def test_spherical_range_constraints():
     )
     assert validate(ann_valid) is True
 
-    # Azimuth < -180.0
-    bad_az1 = create(
-        media_id="audio:sph",
-        payload_type="tag",
-        extent_type="spherical",
-        azimuth=[-180.1],
-        elevation=[0.0],
-        radius=[1.0],
-        value=["v"],
-    )
-    with pytest.raises(BoppValidationError):
-        validate(bad_az1)
-
-    # Azimuth >= 180.0
-    bad_az2 = create(
-        media_id="audio:sph",
-        payload_type="tag",
-        extent_type="spherical",
-        azimuth=[180.0],
-        elevation=[0.0],
-        radius=[1.0],
-        value=["v"],
-    )
-    with pytest.raises(BoppValidationError):
-        validate(bad_az2)
-
-    # Elevation < -90.0
-    bad_el1 = create(
-        media_id="audio:sph",
-        payload_type="tag",
-        extent_type="spherical",
-        azimuth=[0.0],
-        elevation=[-90.1],
-        radius=[1.0],
-        value=["v"],
-    )
-    with pytest.raises(BoppValidationError):
-        validate(bad_el1)
-
-    # Elevation > 90.0
-    bad_el2 = create(
-        media_id="audio:sph",
-        payload_type="tag",
-        extent_type="spherical",
-        azimuth=[0.0],
-        elevation=[90.1],
-        radius=[1.0],
-        value=["v"],
-    )
-    with pytest.raises(BoppValidationError):
-        validate(bad_el2)
-
     # Radius == 0.0 is allowed
     ann_r0 = create(
         media_id="audio:sph",
@@ -265,18 +190,26 @@ def test_spherical_range_constraints():
     )
     assert validate(ann_r0) is True
 
-    # Radius < 0.0
-    bad_r_neg = create(
-        media_id="audio:sph",
-        payload_type="tag",
-        extent_type="spherical",
-        azimuth=[0.0],
-        elevation=[0.0],
-        radius=[-0.1],
-        value=["v"],
-    )
-    with pytest.raises(BoppValidationError):
-        validate(bad_r_neg)
+    # Invalid azimuth, elevation, and radius bounds reject on creation and validation
+    for bad_coords in (
+        {"azimuth": [-180.1], "elevation": [0.0], "radius": [1.0]},
+        {"azimuth": [180.0], "elevation": [0.0], "radius": [1.0]},
+        {"azimuth": [0.0], "elevation": [-90.1], "radius": [1.0]},
+        {"azimuth": [0.0], "elevation": [90.1], "radius": [1.0]},
+        {"azimuth": [0.0], "elevation": [0.0], "radius": [-0.1]},
+    ):
+        kwargs = {
+            "media_id": "audio:sph",
+            "payload_type": "tag",
+            "extent_type": "spherical",
+            "value": ["v"],
+            **bad_coords,
+        }
+        with pytest.raises(BoppValidationError):
+            create(**kwargs)
+        bad_sph = create(validate=False, **kwargs)
+        with pytest.raises(BoppValidationError):
+            validate(bad_sph)
 
 
 @pytest.mark.parametrize(
@@ -328,77 +261,27 @@ def test_spherical_bound_constraints(extent_type, base_kwargs):
     )
     assert validate(ann_valid) is True
 
-    # min_azimuth < -180.0
-    bad_min_az = create(
-        media_id=f"audio:{extent_type}_bad",
-        payload_type="tag",
-        extent_type=extent_type,
-        min_azimuth=-180.1,
-        value=["v"],
-        **base_kwargs,
-    )
-    with pytest.raises(BoppValidationError):
-        validate(bad_min_az)
-
-    # max_azimuth >= 180.0
-    bad_max_az = create(
-        media_id=f"audio:{extent_type}_bad",
-        payload_type="tag",
-        extent_type=extent_type,
-        max_azimuth=180.0,
-        value=["v"],
-        **base_kwargs,
-    )
-    with pytest.raises(BoppValidationError):
-        validate(bad_max_az)
-
-    # min_elevation < -90.0
-    bad_min_el = create(
-        media_id=f"audio:{extent_type}_bad",
-        payload_type="tag",
-        extent_type=extent_type,
-        min_elevation=-90.1,
-        value=["v"],
-        **base_kwargs,
-    )
-    with pytest.raises(BoppValidationError):
-        validate(bad_min_el)
-
-    # max_elevation > 90.0
-    bad_max_el = create(
-        media_id=f"audio:{extent_type}_bad",
-        payload_type="tag",
-        extent_type=extent_type,
-        max_elevation=90.1,
-        value=["v"],
-        **base_kwargs,
-    )
-    with pytest.raises(BoppValidationError):
-        validate(bad_max_el)
-
-    # min_radius < 0.0
-    bad_min_rad = create(
-        media_id=f"audio:{extent_type}_bad",
-        payload_type="tag",
-        extent_type=extent_type,
-        min_radius=-0.1,
-        value=["v"],
-        **base_kwargs,
-    )
-    with pytest.raises(BoppValidationError):
-        validate(bad_min_rad)
-
-    # max_radius < 0.0
-    bad_max_rad = create(
-        media_id=f"audio:{extent_type}_bad",
-        payload_type="tag",
-        extent_type=extent_type,
-        max_radius=-0.1,
-        value=["v"],
-        **base_kwargs,
-    )
-    with pytest.raises(BoppValidationError):
-        validate(bad_max_rad)
+    for bad_bound in (
+        {"min_azimuth": -180.1},
+        {"max_azimuth": 180.0},
+        {"min_elevation": -90.1},
+        {"max_elevation": 90.1},
+        {"min_radius": -0.1},
+        {"max_radius": -0.1},
+    ):
+        kwargs = {
+            "media_id": f"audio:{extent_type}_bad",
+            "payload_type": "tag",
+            "extent_type": extent_type,
+            "value": ["v"],
+            **base_kwargs,
+            **bad_bound,
+        }
+        with pytest.raises(BoppValidationError):
+            create(**kwargs)
+        bad_ann = create(validate=False, **kwargs)
+        with pytest.raises(BoppValidationError):
+            validate(bad_ann)
 
 
 def test_time_frequency_box_bound_constraints():
@@ -425,43 +308,29 @@ def test_time_frequency_box_bound_constraints():
     )
     assert validate(ann_valid) is True
 
-    # Negative duration is rejected
-    bad_duration = create(
-        media_id="audio:tf_bad_dur",
-        payload_type="tag",
-        extent_type="time_frequency_box",
-        time=[0.0],
-        duration=[-0.1],
-        freq_min=[100.0],
-        freq_max=[200.0],
-        value=["v"],
-    )
-    with pytest.raises(BoppValidationError):
-        validate(bad_duration)
-
-    # min_freq < 0.0
-    bad_min_freq = create(
-        media_id="audio:tf_bad",
-        payload_type="tag",
-        extent_type="time_frequency_box",
-        min_freq=-1.0,
-        value=["v"],
-        **base_kwargs,
-    )
-    with pytest.raises(BoppValidationError):
-        validate(bad_min_freq)
-
-    # max_freq < 0.0
-    bad_max_freq = create(
-        media_id="audio:tf_bad",
-        payload_type="tag",
-        extent_type="time_frequency_box",
-        max_freq=-1.0,
-        value=["v"],
-        **base_kwargs,
-    )
-    with pytest.raises(BoppValidationError):
-        validate(bad_max_freq)
+    # Negative duration, min_freq < 0, max_freq < 0 reject on creation and validation
+    for bad_kw in (
+        {
+            "time": [0.0],
+            "duration": [-0.1],
+            "freq_min": [100.0],
+            "freq_max": [200.0],
+        },
+        {**base_kwargs, "min_freq": -1.0},
+        {**base_kwargs, "max_freq": -1.0},
+    ):
+        kwargs = {
+            "media_id": "audio:tf_bad",
+            "payload_type": "tag",
+            "extent_type": "time_frequency_box",
+            "value": ["v"],
+            **bad_kw,
+        }
+        with pytest.raises(BoppValidationError):
+            create(**kwargs)
+        bad_ann = create(validate=False, **kwargs)
+        with pytest.raises(BoppValidationError):
+            validate(bad_ann)
 
 
 def test_time_uniform_constraints():
@@ -479,27 +348,20 @@ def test_time_uniform_constraints():
     assert ann.extent.sampling_period == 0.01
 
     # sampling_period <= 0 rejects
-    bad_period0 = create(
-        media_id="audio:uniform_bad",
-        payload_type="tag",
-        extent_type="time_uniform",
-        start_time=0.0,
-        sampling_period=0.0,
-        value=["a"],
-    )
-    with pytest.raises(BoppValidationError):
-        validate(bad_period0)
-
-    bad_period_neg = create(
-        media_id="audio:uniform_bad",
-        payload_type="tag",
-        extent_type="time_uniform",
-        start_time=1.0,
-        sampling_period=-0.05,
-        value=["a"],
-    )
-    with pytest.raises(BoppValidationError):
-        validate(bad_period_neg)
+    for bad_period in (0.0, -0.05):
+        kwargs = {
+            "media_id": "audio:uniform_bad",
+            "payload_type": "tag",
+            "extent_type": "time_uniform",
+            "start_time": 0.0 if bad_period == 0.0 else 1.0,
+            "sampling_period": bad_period,
+            "value": ["a"],
+        }
+        with pytest.raises(BoppValidationError):
+            create(**kwargs)
+        bad_ann = create(validate=False, **kwargs)
+        with pytest.raises(BoppValidationError):
+            validate(bad_ann)
 
 
 def test_array_length_mismatch_raises():
@@ -740,7 +602,7 @@ def test_to_times_new_extents():
 def test_evaluation_helpers_new_extents():
     # _extract_events on cartesian_time
     ann_ct = create(
-        media_id="a",
+        media_id="test:a",
         payload_type="tag",
         extent_type="cartesian_time",
         time=[1.0, 2.5],
@@ -754,7 +616,7 @@ def test_evaluation_helpers_new_extents():
 
     # _extract_events on time_uniform
     ann_tu = create(
-        media_id="a",
+        media_id="test:a",
         payload_type="tag",
         extent_type="time_uniform",
         start_time=2.0,
@@ -766,7 +628,7 @@ def test_evaluation_helpers_new_extents():
 
     # _extract_intervals on spherical_time_interval
     ann_sti = create(
-        media_id="a",
+        media_id="test:a",
         payload_type="tag",
         extent_type="spherical_time_interval",
         time=[1.0, 4.0],
@@ -787,7 +649,7 @@ def test_evaluation_helpers_new_extents():
 def test_filter_by_and_errors_new_extents():
     # Filter by on cartesian extent
     ann_cart = create(
-        media_id="a",
+        media_id="test:a",
         payload_type="tag",
         extent_type="cartesian",
         x=[0.0, 5.0, 10.0],
@@ -805,7 +667,7 @@ def test_filter_by_and_errors_new_extents():
 
     # Trim time_uniform with invalid target_field raises BoppArgumentError
     ann_tu = create(
-        media_id="a",
+        media_id="test:a",
         payload_type="tag",
         extent_type="time_uniform",
         start_time=0.0,

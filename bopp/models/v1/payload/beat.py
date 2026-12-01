@@ -7,10 +7,12 @@ from typing import Annotated
 
 from msgspec import Meta, Struct
 
-type ValueItem = Annotated[int, Meta(ge=1)]
+type ValueItem = Annotated[int, Meta(ge=0)]
 
 
-class BeatPositionPayload(Struct, tag_field="payload_type", tag="beat"):
+class BeatPositionPayload(
+    Struct, forbid_unknown_fields=True, tag_field="payload_type", tag="beat"
+):
     value: Annotated[
         list[ValueItem],
         Meta(

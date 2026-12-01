@@ -6,7 +6,31 @@ build-backend = "hatchling.build"
 name = "bopp"
 dynamic = ["version"]
 description = "Bounded Observation Payload Protocol"
+readme = "README.md"
 license = "ISC"
+license-files = ["LICENSE"]
+authors = [{ name = "Brian McFee" }]
+keywords = [
+    "audio",
+    "music",
+    "mir",
+    "annotation",
+    "schema",
+    "msgspec",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: ISC License (ISCL)",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Multimedia :: Sound/Audio :: Analysis",
+    "Topic :: Scientific/Engineering",
+    "Typing :: Typed",
+]
 dependencies = [
     "msgspec>=0.19.0",
     "mir_eval>=0.8.0",
@@ -15,6 +39,13 @@ dependencies = [
     "tomli-w>=1.2.0",
 ]
 requires-python = ">=3.13"
+
+[project.urls]
+Homepage = "https://github.com/bmcfee/bopp"
+Documentation = "https://bopp.readthedocs.io/"
+Repository = "https://github.com/bmcfee/bopp"
+Issues = "https://github.com/bmcfee/bopp/issues"
+Schemas = "https://bmcfee.github.io/bopp/"
 
 [project.optional-dependencies]
 dataframe = [
@@ -120,11 +151,18 @@ python scripts/bench_to_md.py
 [tool.hatch.build.targets.wheel]
 packages = ["bopp"]
 force-include = { "bopp/py.typed" = "bopp/py.typed" }
+exclude = [
+    "**/.*",
+    "**/.mypy_cache/**",
+    "**/.ruff_cache/**",
+    "**/.benchmarks/**",
+    "**/.coverage",
+]
 
 [tool.hatch.envs.codegen]
 # Isolate the generator dependencies from your main app
 dependencies = [
-  "datamodel-code-generator>=0.66.0,<0.89.0",
+  "datamodel-code-generator>=0.90.0",
   "ruff",
 ]
 
@@ -137,9 +175,10 @@ compile = """
 datamodel-codegen \\
   --input schemas/v1/ \\
   --input-file-type jsonschema \\
-  --base-class-map '{{\"Annotation\": \"...base.BoppBase\", \"Grouping\": \"...base.GroupingBase\"}}' \\
+  --base-class-map '{{"Annotation": "...base.BoppBase", "Grouping": "...base.GroupingBase"}}' \\
   --output bopp/models/v1/ \\
   --output-model-type msgspec.Struct \\
+  --use-msgspec-forbid-unknown-fields \\
   --formatters ruff-check ruff-format \\
   --target-python-version 3.13 \\
   --use-union-operator \\

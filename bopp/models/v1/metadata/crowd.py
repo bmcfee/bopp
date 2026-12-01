@@ -8,7 +8,9 @@ from typing import Annotated
 from msgspec import Meta, Struct
 
 
-class CrowdSourcedAnnotationMetadata(Struct, tag_field="metadata_type", tag="crowd"):
+class CrowdSourcedAnnotationMetadata(
+    Struct, forbid_unknown_fields=True, tag_field="metadata_type", tag="crowd"
+):
     """
     Metadata for annotations created by crowdsourcing.
     """

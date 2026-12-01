@@ -40,5 +40,6 @@
     "offset",
     "disjoint",
     "exhaustive"
-  ]
+  ],
+  "additionalProperties": false
 }

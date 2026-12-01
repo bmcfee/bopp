@@ -10,7 +10,9 @@ from msgspec import UNSET, Meta, Struct, UnsetType
 from .. import core
 
 
-class ScoreInterval(Struct, tag_field="extent_type", tag="score_interval"):
+class ScoreInterval(
+    Struct, forbid_unknown_fields=True, tag_field="extent_type", tag="score_interval"
+):
     quarter: Annotated[
         list[core.Fraction],
         Meta(description="Array of interval start times in fractional quarter notes."),

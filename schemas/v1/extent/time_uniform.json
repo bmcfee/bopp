@@ -41,5 +41,6 @@
     "sampling_period",
     "disjoint",
     "exhaustive"
-  ]
+  ],
+  "additionalProperties": false
 }

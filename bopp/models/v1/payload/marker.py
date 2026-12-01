@@ -6,5 +6,7 @@ from __future__ import annotations
 from msgspec import Struct
 
 
-class MarkerPayload(Struct, tag_field="payload_type", tag="marker"):
+class MarkerPayload(
+    Struct, forbid_unknown_fields=True, tag_field="payload_type", tag="marker"
+):
     description: str

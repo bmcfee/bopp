@@ -8,7 +8,9 @@ from typing import Annotated, Any
 from msgspec import Meta, Struct
 
 
-class AlgorithmAnnotationMetadata(Struct, tag_field="metadata_type", tag="algorithm"):
+class AlgorithmAnnotationMetadata(
+    Struct, forbid_unknown_fields=True, tag_field="metadata_type", tag="algorithm"
+):
     """
     Metadata for annotations created by algorithms or models.
     """

@@ -9,7 +9,10 @@ from msgspec import UNSET, Meta, Struct, UnsetType
 
 
 class ScoreQuarterNotesFloat(
-    Struct, tag_field="extent_type", tag="score_quarter_float"
+    Struct,
+    forbid_unknown_fields=True,
+    tag_field="extent_type",
+    tag="score_quarter_float",
 ):
     quarter: Annotated[
         list[float],

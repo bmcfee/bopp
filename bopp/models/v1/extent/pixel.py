@@ -8,7 +8,7 @@ from typing import Annotated
 from msgspec import UNSET, Meta, Struct, UnsetType
 
 
-class Pixel(Struct, tag_field="extent_type", tag="pixel"):
+class Pixel(Struct, forbid_unknown_fields=True, tag_field="extent_type", tag="pixel"):
     """
     2D point coordinates (x, y) in pixel space.
     """

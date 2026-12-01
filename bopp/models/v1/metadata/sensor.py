@@ -8,7 +8,9 @@ from typing import Annotated, Any
 from msgspec import Meta, Struct
 
 
-class SensorAnnotationMetadata(Struct, tag_field="metadata_type", tag="sensor"):
+class SensorAnnotationMetadata(
+    Struct, forbid_unknown_fields=True, tag_field="metadata_type", tag="sensor"
+):
     """
     Metadata for annotations created by sensors or hardware.
     """

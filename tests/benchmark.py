@@ -1,6 +1,6 @@
 from pathlib import Path
 
-import jams
+import jams  # type: ignore[import-not-found,import-untyped]
 import pandas as pd
 import polars as pl
 import pytest
@@ -46,6 +46,7 @@ def _bopp_to_jams(ann) -> jams.JAMS:
         namespace = "lyrics"
         values = ann.payload.value
     else:
+        assert payload_tag is not None
         namespace = payload_tag
         values = getattr(ann.payload, "value", None)
 

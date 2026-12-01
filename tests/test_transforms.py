@@ -53,8 +53,8 @@ def test_derive_parents_and_sandbox_helpers():
     # When annotation has an ID and existing parents
     ann = Annotation(
         id="ann_1",
-        media_id="test_media",
-        bopp_version="1.0.0",
+        media_id="test:media",
+        bopp_version="1.0",
         metadata=metadata,
         parents=["parent_0"],
         sandbox={"custom": [1, 2]},
@@ -68,8 +68,8 @@ def test_derive_parents_and_sandbox_helpers():
 
     # When annotation has no ID and UNSET parents
     ann_no_id = Annotation(
-        media_id="test_media",
-        bopp_version="1.0.0",
+        media_id="test:media",
+        bopp_version="1.0",
         metadata=metadata,
         extent=msgspec.UNSET,
         payload=TagPayload(value=["pop"]),
@@ -85,8 +85,8 @@ def test_derive_parents_when_existing_parents_is_none():
     metadata = HumanAnnotationMetadata(annotator_id="u1", tool="manual")
     ann = Annotation(
         id="ann_none_parents",
-        media_id="test_media",
-        bopp_version="1.0.0",
+        media_id="test:media",
+        bopp_version="1.0",
         metadata=metadata,
         parents=None,
         payload=TagPayload(value=["test"]),
@@ -173,8 +173,8 @@ def test_rebuild_annotation_helper():
     g = Grouping(name="layer", ids=[1], disjoint=False, exhaustive=False)
     ann = Annotation(
         id="old_id",
-        media_id="test_media",
-        bopp_version="1.0.0",
+        media_id="test:media",
+        bopp_version="1.0",
         metadata=metadata,
         extent=Time(time=[1.0], disjoint=False, exhaustive=False),
         payload=TagPayload(value=["test"]),
@@ -198,7 +198,7 @@ def test_rebuild_annotation_helper():
 
 def test_trim_invalid_arguments():
     ann = create(
-        media_id="test_media",
+        media_id="test:media",
         payload_type="tag",
         extent_type="time",
         time=[1.0, 2.0],
@@ -259,8 +259,8 @@ def test_trim_argument_error_order():
 def test_trim_warning_no_id():
     metadata = HumanAnnotationMetadata(annotator_id="user_1", tool="manual")
     ann = Annotation(
-        media_id="test_media",
-        bopp_version="1.0.0",
+        media_id="test:media",
+        bopp_version="1.0",
         metadata=metadata,
         extent=msgspec.UNSET,
         payload=TagPayload(value=["pop"]),
@@ -279,8 +279,8 @@ def test_trim_invalid_extent_tag():
         time: list[float]
 
     ann = Annotation(
-        media_id="test_media",
-        bopp_version="1.0.0",
+        media_id="test:media",
+        bopp_version="1.0",
         metadata=HumanAnnotationMetadata(annotator_id="user_1", tool="manual"),
         extent=UntaggedExtent(time=[1.0, 2.0]),
         payload=TagPayload(value=["a", "b"]),
@@ -294,8 +294,8 @@ def test_trim_invalid_extent_tag():
 def test_trim_no_extent():
     metadata = HumanAnnotationMetadata(annotator_id="user_1", tool="manual")
     ann = Annotation(
-        media_id="test_media",
-        bopp_version="1.0.0",
+        media_id="test:media",
+        bopp_version="1.0",
         metadata=metadata,
         extent=msgspec.UNSET,
         payload=TagPayload(value=["pop"]),
@@ -313,7 +313,7 @@ def test_trim_no_extent():
 
 def test_trim_time_extent():
     ann = create(
-        media_id="test_media",
+        media_id="test:media",
         payload_type="tag",
         extent_type="time",
         confidence_type="likelihood",
@@ -396,7 +396,7 @@ def test_trim_numeric_bounds_pass_through():
 def test_trim_no_extent_infinite_bound():
     ann = Annotation(
         media_id="track:1",
-        bopp_version="1.0.0",
+        bopp_version="1.0",
         metadata=HumanAnnotationMetadata(annotator_id="user_1", tool="manual"),
         extent=msgspec.UNSET,
         payload=TagPayload(value=["pop"]),
@@ -412,7 +412,7 @@ def test_trim_no_extent_infinite_bound():
 def test_trim_point_extent_open_ended_bounds():
     """Verify trim on point extent with only start, only end, and check boundary conditions."""
     ann = create(
-        media_id="test_media",
+        media_id="test:media",
         payload_type="tag",
         extent_type="time",
         time=[1.0, 2.0, 3.0, 4.0, 5.0],
@@ -433,7 +433,7 @@ def test_trim_point_extent_open_ended_bounds():
 def test_trim_time_interval_non_strict():
     # Intervals: [0, 2], [2, 6], [5, 9]
     ann = create(
-        media_id="test_media",
+        media_id="test:media",
         payload_type="tag",
         extent_type="time_interval",
         confidence_type="likelihood",
@@ -459,7 +459,7 @@ def test_trim_time_interval_non_strict():
 def test_trim_time_interval_strict():
     # Intervals: [0, 2], [2, 6], [5, 9]
     ann = create(
-        media_id="test_media",
+        media_id="test:media",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0, 2.0, 5.0],
@@ -476,8 +476,8 @@ def test_trim_time_interval_strict():
 
 def test_trim_time_frequency_box():
     ann = Annotation(
-        media_id="test_media",
-        bopp_version="1.0.0",
+        media_id="test:media",
+        bopp_version="1.0",
         metadata=HumanAnnotationMetadata(annotator_id="user_1", tool="manual"),
         extent=TimeFrequencyBoxExtent(
             time=[0.0, 4.0],
@@ -509,8 +509,8 @@ def test_trim_time_frequency_box_along_frequency():
         exhaustive=False,
     )
     ann = Annotation(
-        media_id="audio",
-        bopp_version="1.0.0",
+        media_id="audio:1",
+        bopp_version="1.0",
         metadata=HumanAnnotationMetadata(annotator_id="user_1", tool="manual"),
         extent=extent,
         payload=TagPayload(value=["low", "mid", "high", "ultra"]),
@@ -544,8 +544,8 @@ def test_trim_min_max_strict_and_non_strict():
         exhaustive=False,
     )
     ann = Annotation(
-        media_id="audio",
-        bopp_version="1.0.0",
+        media_id="audio:1",
+        bopp_version="1.0",
         metadata=HumanAnnotationMetadata(annotator_id="user_1", tool="manual"),
         extent=extent,
         payload=TagPayload(value=["low", "mid", "high", "ultra"]),
@@ -603,8 +603,8 @@ def test_trim_empty_and_out_of_bounds_extents():
         exhaustive=False,
     )
     ann_empty = Annotation(
-        media_id="audio",
-        bopp_version="1.0.0",
+        media_id="audio:1",
+        bopp_version="1.0",
         metadata=HumanAnnotationMetadata(annotator_id="user_1", tool="manual"),
         extent=extent_empty,
         payload=TagPayload(value=[]),
@@ -629,8 +629,8 @@ def test_trim_empty_and_out_of_bounds_extents():
         exhaustive=False,
     )
     ann_oob = Annotation(
-        media_id="audio",
-        bopp_version="1.0.0",
+        media_id="audio:1",
+        bopp_version="1.0",
         metadata=HumanAnnotationMetadata(annotator_id="user_1", tool="manual"),
         extent=extent_out_of_bounds,
         payload=TagPayload(value=["low1", "low2"]),
@@ -649,7 +649,7 @@ def test_trim_empty_and_out_of_bounds_extents():
 
 def test_trim_pixel_box():
     ann = create(
-        media_id="test_image",
+        media_id="test:image",
         payload_type="tag",
         extent_type="pixel_box",
         x=[10.0, 50.0, 100.0],
@@ -679,7 +679,7 @@ def test_trim_pixel_box():
 
 def test_trim_transitive_parents_and_immutability():
     ann1 = create(
-        media_id="test_media",
+        media_id="test:media",
         payload_type="tag",
         extent_type="time",
         time=[1.0, 3.0, 5.0, 8.0],
@@ -708,7 +708,7 @@ def test_trim_transitive_parents_and_immutability():
 
 def test_trim_extent_without_bounds(monkeypatch):
     ann = create(
-        media_id="test",
+        media_id="test:1",
         payload_type="tag",
         extent_type="time",
         time=[1.0, 2.0],
@@ -735,7 +735,7 @@ def test_filter_record_attribute_access():
 
 def test_filter_by_default_payload():
     ann = create(
-        media_id="test_media",
+        media_id="test:media",
         payload_type="tag",
         extent_type="time",
         confidence_type="likelihood",
@@ -757,7 +757,7 @@ def test_filter_by_default_payload():
 
 def test_filter_by_target_on_payload():
     ann = create(
-        media_id="test_media",
+        media_id="test:media",
         payload_type="tag",
         extent_type="time",
         time=[1.0, 2.0, 3.0],
@@ -771,7 +771,7 @@ def test_filter_by_target_on_payload():
 
 def test_filter_by_target_on_extent():
     ann = create(
-        media_id="test_media",
+        media_id="test:media",
         payload_type="tag",
         extent_type="time",
         confidence_type="likelihood",
@@ -791,7 +791,7 @@ def test_filter_by_target_on_extent():
 
 def test_filter_by_confidence_facet():
     ann = create(
-        media_id="test_media",
+        media_id="test:media",
         payload_type="tag",
         extent_type="time",
         confidence_type="likelihood",
@@ -868,8 +868,8 @@ def test_filter_by_multi_column_payload():
     # MoodThayerPayload has valence and arousal
     metadata = HumanAnnotationMetadata(annotator_id="u1", tool="gui")
     ann = Annotation(
-        media_id="audio",
-        bopp_version="1.0.0",
+        media_id="audio:1",
+        bopp_version="1.0",
         metadata=metadata,
         extent=msgspec.UNSET,
         payload=MoodThayerPayload(valence=[0.5, -0.2, 0.8], arousal=[0.1, 0.4, -0.3]),
@@ -890,8 +890,8 @@ def test_filter_by_multi_column_payload():
 def test_filter_by_facet_all():
     g = Grouping(name="pattern", ids=[1, 1, 2, 1], disjoint=False, exhaustive=False)
     ann = Annotation(
-        media_id="test_media",
-        bopp_version="1.0.0",
+        media_id="test:media",
+        bopp_version="1.0",
         metadata=HumanAnnotationMetadata(annotator_id="u1", tool="manual"),
         extent=Time(time=[1.0, 2.0, 3.0, 4.0], disjoint=False, exhaustive=False),
         payload=TagPayload(value=["intro", "verse", "chorus", "verse"]),
@@ -938,8 +938,8 @@ def test_filter_by_skips_empty_facet_in_obs_counting():
     metadata = HumanAnnotationMetadata(annotator_id="u1", tool="manual")
     ann = Annotation(
         id="ann_no_extent",
-        media_id="test_media",
-        bopp_version="1.0.0",
+        media_id="test:media",
+        bopp_version="1.0",
         metadata=metadata,
         extent=msgspec.UNSET,
         payload=TagPayload(value=["one", "two", "three"]),
@@ -951,7 +951,7 @@ def test_filter_by_skips_empty_facet_in_obs_counting():
 
 def test_filter_by_invalid_arguments():
     ann = create(
-        media_id="test_media",
+        media_id="test:media",
         payload_type="tag",
         extent_type="time",
         time=[1.0, 2.0],
@@ -980,8 +980,8 @@ def test_filter_by_invalid_arguments():
 
     # Groupings target not found
     ann_with_g = Annotation(
-        media_id="test_media",
-        bopp_version="1.0.0",
+        media_id="test:media",
+        bopp_version="1.0",
         metadata=HumanAnnotationMetadata(annotator_id="u1", tool="manual"),
         extent=Time(time=[1.0], disjoint=True, exhaustive=False),
         payload=TagPayload(value=["a"]),
@@ -999,8 +999,8 @@ def test_filter_by_invalid_arguments():
 def test_filter_by_no_id_warning():
     metadata = HumanAnnotationMetadata(annotator_id="u1", tool="manual")
     ann = Annotation(
-        media_id="test_media",
-        bopp_version="1.0.0",
+        media_id="test:media",
+        bopp_version="1.0",
         metadata=metadata,
         extent=msgspec.UNSET,
         payload=TagPayload(value=["pop"]),
@@ -1016,7 +1016,7 @@ def test_filter_by_no_id_warning():
 
 def test_filter_by_empty_or_none_remaining():
     ann = create(
-        media_id="test_media",
+        media_id="test:media",
         payload_type="tag",
         extent_type="time",
         time=[1.0, 2.0],
@@ -1037,7 +1037,7 @@ def test_filter_by_empty_or_none_remaining():
 
 def test_filter_by_sandbox_and_immutability():
     ann = create(
-        media_id="test_media",
+        media_id="test:media",
         payload_type="tag",
         extent_type="time",
         time=[1.0, 2.0],
@@ -1056,7 +1056,7 @@ def test_filter_by_sandbox_and_immutability():
 
 def test_to_times_invalid_args():
     ann = create(
-        media_id="test",
+        media_id="test:1",
         payload_type="tag",
         extent_type="time",
         time=[1.0, 2.0],
@@ -1092,7 +1092,7 @@ def test_to_times_invalid_args():
 
 def test_to_times_incompatible_extent():
     ann = create(
-        media_id="img",
+        media_id="img:1",
         payload_type="tag",
         extent_type="pixel_box",
         x=[0.0],
@@ -1108,7 +1108,7 @@ def test_to_times_incompatible_extent():
 def test_to_times_incompatible_extent_types():
     """Verify to_times rejects unsupported extent types like midi_tick or score_quarter."""
     ann_midi = create(
-        media_id="track",
+        media_id="track:1",
         payload_type="tag",
         extent_type="midi_tick",
         tick=[0, 480],
@@ -1118,7 +1118,7 @@ def test_to_times_incompatible_extent_types():
         to_times(ann_midi, times=[0.0, 1.0])
 
     ann_score = create(
-        media_id="track",
+        media_id="track:1",
         payload_type="tag",
         extent_type="score_quarter",
         quarter=[[0, 1], [1, 1]],
@@ -1130,7 +1130,7 @@ def test_to_times_incompatible_extent_types():
 
 def test_to_times_from_time_interval_with_sample_rate():
     ann = create(
-        media_id="audio",
+        media_id="audio:1",
         payload_type="tag",
         extent_type="time_interval",
         confidence_type="likelihood",
@@ -1209,7 +1209,7 @@ def test_to_times_with_groupings():
 
 def test_to_times_overlap_strategies():
     ann = create(
-        media_id="audio",
+        media_id="audio:1",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0, 1.0],
@@ -1231,7 +1231,7 @@ def test_to_times_overlap_strategies():
 
 def test_to_times_interval_gaps_and_fill_value():
     ann = create(
-        media_id="audio",
+        media_id="audio:1",
         payload_type="tag",
         extent_type="time_interval",
         confidence_type="likelihood",
@@ -1253,7 +1253,7 @@ def test_to_times_interval_gaps_and_fill_value():
 
 def test_to_times_from_point_time_extent():
     ann = create(
-        media_id="audio",
+        media_id="audio:1",
         payload_type="tag",
         extent_type="time",
         time=[1.0, 3.0],
@@ -1274,8 +1274,8 @@ def test_to_times_from_point_time_extent():
 def test_to_times_global_annotation():
     metadata = HumanAnnotationMetadata(annotator_id="u1", tool="manual")
     ann = Annotation(
-        media_id="audio",
-        bopp_version="1.0.0",
+        media_id="audio:1",
+        bopp_version="1.0",
         metadata=metadata,
         extent=msgspec.UNSET,
         payload=TagPayload(value=["rock"]),
@@ -1294,8 +1294,8 @@ def test_to_times_global_annotation():
 
 def test_to_times_time_frequency_box():
     ann = Annotation(
-        media_id="audio",
-        bopp_version="1.0.0",
+        media_id="audio:1",
+        bopp_version="1.0",
         metadata=HumanAnnotationMetadata(annotator_id="u1", tool="manual"),
         extent=TimeFrequencyBoxExtent(
             time=[0.0, 2.0],
@@ -1317,7 +1317,7 @@ def test_to_times_time_frequency_box():
 def test_to_times_fill_value_dict_with_value_fallback_and_confidence():
     """Verify fill_value dict with 'value' key fallback for single-column payload and confidence fill."""
     ann = create(
-        media_id="audio",
+        media_id="audio:1",
         payload_type="tag",
         extent_type="time_interval",
         confidence_type="likelihood",
@@ -1340,8 +1340,8 @@ def test_to_times_fill_value_dict_missing_required_key():
     """Verify to_times raises BoppArgumentError when a dict fill_value omits required payload fields."""
     metadata = HumanAnnotationMetadata(annotator_id="u1", tool="manual")
     ann = Annotation(
-        media_id="audio",
-        bopp_version="1.0.0",
+        media_id="audio:1",
+        bopp_version="1.0",
         metadata=metadata,
         extent=Time(time=[1.0], disjoint=False, exhaustive=False),
         payload=MoodThayerPayload(valence=[0.5], arousal=[0.2]),
@@ -1355,8 +1355,8 @@ def test_to_times_fill_value_dict_missing_required_key():
 def test_to_times_multi_column_payload_dict_fill():
     metadata = HumanAnnotationMetadata(annotator_id="u1", tool="manual")
     ann = Annotation(
-        media_id="audio",
-        bopp_version="1.0.0",
+        media_id="audio:1",
+        bopp_version="1.0",
         metadata=metadata,
         extent=TimeFrequencyBoxExtent(
             time=[1.0],
@@ -1398,8 +1398,8 @@ def test_to_times_multi_column_payload_none_fill_value():
 
     metadata = HumanAnnotationMetadata(annotator_id="u1", tool="manual")
     ann = Annotation(
-        media_id="audio",
-        bopp_version="1.0.0",
+        media_id="audio:1",
+        bopp_version="1.0",
         metadata=metadata,
         extent=Time(time=[1.0], disjoint=False, exhaustive=False),
         payload=OptionalFieldPayload(label=["test"], comment=["note"]),
@@ -1415,7 +1415,7 @@ def test_to_times_multi_column_payload_none_fill_value():
 def test_to_times_sample_rate_grid_boundary_pop():
     """Verify target_times grid trimming when step multiple lands precisely on t_max."""
     ann = create(
-        media_id="audio",
+        media_id="audio:1",
         payload_type="tag",
         extent_type="time",
         time=[0.0, 1.0],
@@ -1428,7 +1428,7 @@ def test_to_times_sample_rate_grid_boundary_pop():
 
 def test_to_times_fill_value_type_validation_error():
     ann = create(
-        media_id="audio",
+        media_id="audio:1",
         payload_type="tag",
         extent_type="time_interval",
         time=[1.0],
@@ -1443,7 +1443,7 @@ def test_to_times_fill_value_type_validation_error():
 
 def test_to_times_empty_annotation_and_empty_times():
     ann = create(
-        media_id="audio",
+        media_id="audio:1",
         payload_type="tag",
         extent_type="time",
         time=[],
@@ -1465,8 +1465,8 @@ def test_to_times_empty_annotation_with_confidence_and_fill():
     """Verify sampling an empty annotation that has both payload and confidence facets."""
     metadata = HumanAnnotationMetadata(annotator_id="u1", tool="manual")
     ann = Annotation(
-        media_id="audio",
-        bopp_version="1.0.0",
+        media_id="audio:1",
+        bopp_version="1.0",
         metadata=metadata,
         extent=Time(time=[], disjoint=False, exhaustive=False),
         payload=TagPayload(value=[]),
@@ -1484,8 +1484,8 @@ def test_to_times_empty_annotation_confidence_fill_validation_failure():
     """Verify validation error when confidence fill value does not match confidence struct types."""
     metadata = HumanAnnotationMetadata(annotator_id="u1", tool="manual")
     ann = Annotation(
-        media_id="audio",
-        bopp_version="1.0.0",
+        media_id="audio:1",
+        bopp_version="1.0",
         metadata=metadata,
         extent=Time(time=[], disjoint=False, exhaustive=False),
         payload=TagPayload(value=[]),
@@ -1506,7 +1506,7 @@ def test_to_times_empty_annotation_confidence_fill_validation_failure():
 def test_to_times_point_extent_previous_with_gaps_before_first_observation():
     """Verify that queries before the first timestamp in method='previous' produce gaps and trigger fill."""
     ann = create(
-        media_id="audio",
+        media_id="audio:1",
         payload_type="tag",
         extent_type="time",
         time=[5.0, 10.0],
@@ -1520,8 +1520,8 @@ def test_to_times_point_extent_previous_with_gaps_before_first_observation():
 def test_to_times_warning_no_id_and_immutability():
     metadata = HumanAnnotationMetadata(annotator_id="u1", tool="manual")
     ann = Annotation(
-        media_id="audio",
-        bopp_version="1.0.0",
+        media_id="audio:1",
+        bopp_version="1.0",
         metadata=metadata,
         extent=msgspec.UNSET,
         payload=TagPayload(value=["v"]),
@@ -1534,7 +1534,7 @@ def test_to_times_warning_no_id_and_immutability():
 
     # Verify immutability
     ann_with_id = create(
-        media_id="audio",
+        media_id="audio:1",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
@@ -1799,7 +1799,7 @@ def test_trim_numeric_unsupported_bounds(extent_type, bound, position):
     if extent_type is None:
         ann = Annotation(
             media_id="track:1",
-            bopp_version="1.0.0",
+            bopp_version="1.0",
             metadata=HumanAnnotationMetadata(annotator_id="user_1", tool="manual"),
             extent=msgspec.UNSET,
             payload=TagPayload(value=["a"]),
@@ -1835,7 +1835,7 @@ def test_trim_numeric_unsupported_bounds(extent_type, bound, position):
 def test_trim_no_extent_rejects_fraction_before_order():
     ann = Annotation(
         media_id="track:1",
-        bopp_version="1.0.0",
+        bopp_version="1.0",
         metadata=HumanAnnotationMetadata(annotator_id="user_1", tool="manual"),
         extent=msgspec.UNSET,
         payload=TagPayload(value=["a"]),
@@ -2386,7 +2386,7 @@ def test_note_payload_transforms():
 
 def test_trim_exhaustive_time_interval():
     ann = create(
-        media_id="trim_ti_ex",
+        media_id="trim:ti_ex",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0, 10.0, 20.0],
@@ -2422,7 +2422,7 @@ def test_trim_exhaustive_time_interval():
 
     # Trimming with only min_time set
     ann_min_only = create(
-        media_id="trim_min_only",
+        media_id="trim:min_only",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0, 10.0, 20.0],
@@ -2437,7 +2437,7 @@ def test_trim_exhaustive_time_interval():
 
     # Trimming with only max_time set
     ann_max_only = create(
-        media_id="trim_max_only",
+        media_id="trim:max_only",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0, 10.0, 20.0],
@@ -2459,7 +2459,7 @@ def test_trim_exhaustive_time_interval():
 
     # Trimming without explicit bounds (min_time=UNSET, max_time=UNSET)
     ann_no_bounds = create(
-        media_id="trim_no_bounds",
+        media_id="trim:no_bounds",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0, 10.0, 20.0],
@@ -2475,7 +2475,7 @@ def test_trim_exhaustive_time_interval():
 
 def test_trim_exhaustive_time_uniform():
     ann = create(
-        media_id="tu_ex",
+        media_id="tu:ex",
         payload_type="tag",
         extent_type="time_uniform",
         start_time=0.0,
@@ -2514,7 +2514,7 @@ def test_trim_exhaustive_time_uniform():
 
     # Trimming time_uniform with only min_time set
     ann_min_only = create(
-        media_id="tu_min_only",
+        media_id="tu:min_only",
         payload_type="tag",
         extent_type="time_uniform",
         start_time=0.0,
@@ -2529,7 +2529,7 @@ def test_trim_exhaustive_time_uniform():
 
     # Trimming time_uniform with only max_time set
     ann_max_only = create(
-        media_id="tu_max_only",
+        media_id="tu:max_only",
         payload_type="tag",
         extent_type="time_uniform",
         start_time=0.0,
@@ -2552,7 +2552,7 @@ def test_trim_exhaustive_time_uniform():
 
 def test_trim_exhaustive_with_groupings():
     ann = create(
-        media_id="g_ex",
+        media_id="g:ex",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0, 10.0, 20.0],
@@ -2578,7 +2578,7 @@ def test_trim_exhaustive_with_groupings():
 def test_trim_exhaustive_fraction_and_integer_axes():
     # Fraction axis (score_interval)
     ann_score = create(
-        media_id="score_ex",
+        media_id="score:ex",
         payload_type="tag",
         extent_type="score_interval",
         quarter=[[0, 1], [1, 1], [2, 1]],
@@ -2600,7 +2600,7 @@ def test_trim_exhaustive_fraction_and_integer_axes():
 
     # Integer axis (text_interval)
     ann_text = create(
-        media_id="text_ex",
+        media_id="text:ex",
         payload_type="tag",
         extent_type="text_interval",
         offset=[0, 5, 10],
@@ -2627,7 +2627,7 @@ def test_trim_exhaustive_fraction_and_integer_axes():
 
 def test_filter_by_exhaustive_extent_and_groupings():
     ann = create(
-        media_id="filter_ex",
+        media_id="filter:ex",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0, 10.0, 20.0],
@@ -2680,7 +2680,7 @@ def test_to_times_resamples_groupings_exhaustive_false():
     from bopp.transforms import to_times
 
     ann = create(
-        media_id="to_times_ex",
+        media_id="to:times_ex",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0, 10.0],
@@ -2700,7 +2700,7 @@ def test_to_times_resamples_groupings_exhaustive_false():
 
 def test_sort_payload_ascending_and_descending():
     ann = create(
-        media_id="track_1",
+        media_id="track:1",
         payload_type="tag",
         extent_type="time",
         time=[3.0, 1.0, 2.0],
@@ -2721,7 +2721,7 @@ def test_sort_payload_ascending_and_descending():
 
 def test_sort_qualified_facets():
     ann = create(
-        media_id="track_1",
+        media_id="track:1",
         payload_type="tag",
         extent_type="time",
         confidence_type="likelihood",
@@ -2743,7 +2743,7 @@ def test_sort_qualified_facets():
 
 def test_sort_groupings():
     ann_single = create(
-        media_id="track_1",
+        media_id="track:1",
         payload_type="tag",
         extent_type="time",
         time=[3.0, 1.0, 2.0],
@@ -2758,7 +2758,7 @@ def test_sort_groupings():
     assert res_single_plural.groupings[0].ids == [0, 1, 2]
 
     ann_multi = create(
-        media_id="track_1",
+        media_id="track:1",
         payload_type="tag",
         extent_type="time",
         time=[4.0, 3.0, 2.0, 1.0],
@@ -2792,7 +2792,7 @@ def test_sort_groupings():
 
 def test_sort_tie_breaking_multiple_keys():
     ann = create(
-        media_id="track_1",
+        media_id="track:1",
         payload_type="tag",
         extent_type="time",
         time=[3.0, 1.0, 2.0, 4.0],
@@ -2808,7 +2808,7 @@ def test_sort_tie_breaking_multiple_keys():
 
 def test_sort_fractions():
     ann = create(
-        media_id="track_1",
+        media_id="track:1",
         payload_type="tag",
         extent_type="score_quarter",
         quarter=[[1, 2], [1, 4], [3, 8]],
@@ -2824,7 +2824,7 @@ def test_sort_fractions():
 
 def test_sort_time_uniform_raises():
     ann = create(
-        media_id="track_1",
+        media_id="track:1",
         payload_type="tag",
         extent_type="time_uniform",
         start_time=0.0,
@@ -2839,7 +2839,7 @@ def test_sort_time_uniform_raises():
 
 def test_sort_validation_errors():
     ann = create(
-        media_id="track_1",
+        media_id="track:1",
         payload_type="tag",
         extent_type="time",
         time=[1.0, 2.0],
@@ -2885,7 +2885,7 @@ def test_sort_validation_errors():
 
     with pytest.raises(BoppArgumentError, match="Grouping index 5 out of range"):
         ann_with_g = create(
-            media_id="track_1",
+            media_id="track:1",
             payload_type="tag",
             extent_type="time",
             time=[1.0],
@@ -2903,7 +2903,7 @@ def test_sort_validation_errors():
 
 def test_sort_empty_and_single_observation():
     ann_empty = create(
-        media_id="track_1",
+        media_id="track:1",
         payload_type="tag",
         extent_type="time",
         time=[],
@@ -2914,7 +2914,7 @@ def test_sort_empty_and_single_observation():
     assert res_empty.metadata.transform == "sort"
 
     ann_single = create(
-        media_id="track_1",
+        media_id="track:1",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
@@ -2931,7 +2931,7 @@ def test_sort_empty_and_single_observation():
 
 def test_shift_1d_time():
     ann = create(
-        media_id="track_1",
+        media_id="track:1",
         payload_type="tag",
         extent_type="time",
         time=[1.0, 2.5, 4.0],
@@ -2952,7 +2952,7 @@ def test_shift_1d_time():
 
 def test_shift_time_interval():
     ann = create(
-        media_id="track_1",
+        media_id="track:1",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0, 3.0],
@@ -2966,7 +2966,7 @@ def test_shift_time_interval():
 
 def test_shift_time_uniform():
     ann = create(
-        media_id="track_1",
+        media_id="track:1",
         payload_type="tag",
         extent_type="time_uniform",
         start_time=1.0,
@@ -2987,7 +2987,7 @@ def test_shift_time_uniform():
 
 def test_shift_fraction_extent():
     ann = create(
-        media_id="score_1",
+        media_id="score:1",
         payload_type="tag",
         extent_type="score_quarter",
         quarter=[[0, 1], [1, 2]],
@@ -3008,7 +3008,7 @@ def test_shift_fraction_extent():
 
     # score_interval: duration remains invariant
     ann_int = create(
-        media_id="score_1",
+        media_id="score:1",
         payload_type="tag",
         extent_type="score_interval",
         quarter=[[1, 4]],
@@ -3022,7 +3022,7 @@ def test_shift_fraction_extent():
 
 def test_shift_integer_extent():
     ann = create(
-        media_id="text_1",
+        media_id="text:1",
         payload_type="tag",
         extent_type="text_interval",
         offset=[5, 15],
@@ -3046,7 +3046,7 @@ def test_shift_integer_extent():
 
 def test_shift_multi_axis():
     ann_box = create(
-        media_id="img_1",
+        media_id="img:1",
         payload_type="tag",
         extent_type="pixel_box",
         x=[10.0],
@@ -3082,7 +3082,7 @@ def test_shift_multi_axis():
 
 def test_shift_validation_errors():
     ann_no_extent = create(
-        media_id="global_1",
+        media_id="global:1",
         payload_type="tag",
         value=["scene"],
     )
@@ -3092,7 +3092,7 @@ def test_shift_validation_errors():
         shift(ann_no_extent, 1.0)
 
     ann_time = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
@@ -3127,7 +3127,7 @@ def test_shift_validation_errors():
 
 def test_union_two_compatible_annotations():
     ann1 = create(
-        media_id="song_1",
+        media_id="song:1",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0, 2.0],
@@ -3136,7 +3136,7 @@ def test_union_two_compatible_annotations():
         sandbox={"custom": "keep"},
     )
     ann2 = create(
-        media_id="song_1",
+        media_id="song:1",
         payload_type="tag",
         extent_type="time_interval",
         time=[4.0],
@@ -3158,21 +3158,21 @@ def test_union_two_compatible_annotations():
 
 def test_union_sequence_input_and_three_annotations():
     ann1 = create(
-        media_id="song_1",
+        media_id="song:1",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
         value=["a"],
     )
     ann2 = create(
-        media_id="song_1",
+        media_id="song:1",
         payload_type="tag",
         extent_type="time",
         time=[2.0],
         value=["b"],
     )
     ann3 = create(
-        media_id="song_1",
+        media_id="song:1",
         payload_type="tag",
         extent_type="time",
         time=[3.0],
@@ -3190,7 +3190,7 @@ def test_union_sequence_input_and_three_annotations():
 
 def test_union_groupings_and_labels():
     ann1 = create(
-        media_id="song_1",
+        media_id="song:1",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
@@ -3198,7 +3198,7 @@ def test_union_groupings_and_labels():
         groupings=[{"name": "sec", "ids": [0], "labels": {"verse": 0}}],
     )
     ann2 = create(
-        media_id="song_1",
+        media_id="song:1",
         payload_type="tag",
         extent_type="time",
         time=[2.0],
@@ -3211,7 +3211,7 @@ def test_union_groupings_and_labels():
 
     # Conflict in labels
     ann_conflict = create(
-        media_id="song_1",
+        media_id="song:1",
         payload_type="tag",
         extent_type="time",
         time=[3.0],
@@ -3225,7 +3225,7 @@ def test_union_groupings_and_labels():
 def test_union_recomputes_disjoint_and_exhaustive():
     # Disjoint intervals become non-disjoint
     ann1 = create(
-        media_id="song_1",
+        media_id="song:1",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0],
@@ -3233,7 +3233,7 @@ def test_union_recomputes_disjoint_and_exhaustive():
         value=["a"],
     )
     ann2 = create(
-        media_id="song_1",
+        media_id="song:1",
         payload_type="tag",
         extent_type="time_interval",
         time=[2.0],
@@ -3246,7 +3246,7 @@ def test_union_recomputes_disjoint_and_exhaustive():
 
 def test_union_validation_errors():
     ann1 = create(
-        media_id="media_1",
+        media_id="media:1",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
@@ -3260,7 +3260,7 @@ def test_union_validation_errors():
 
     # Mismatched media_id
     ann_diff_media = create(
-        media_id="media_2",
+        media_id="media:2",
         payload_type="tag",
         extent_type="time",
         time=[2.0],
@@ -3271,7 +3271,7 @@ def test_union_validation_errors():
 
     # Mismatched payload_type
     ann_diff_payload = create(
-        media_id="media_1",
+        media_id="media:1",
         payload_type="chord",
         extent_type="time",
         time=[2.0],
@@ -3282,7 +3282,7 @@ def test_union_validation_errors():
 
     # Mismatched extent_type
     ann_diff_extent = create(
-        media_id="media_1",
+        media_id="media:1",
         payload_type="tag",
         extent_type="pixel",
         x=[1.0],
@@ -3294,7 +3294,7 @@ def test_union_validation_errors():
 
     # time_uniform extent error
     ann_tu = create(
-        media_id="media_1",
+        media_id="media:1",
         payload_type="tag",
         extent_type="time_uniform",
         start_time=0.0,
@@ -3314,7 +3314,7 @@ def test_union_validation_errors():
 
 def test_to_uniform_times_disjoint_intervals():
     ann = create(
-        media_id="song_1",
+        media_id="song:1",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0, 2.0],
@@ -3331,7 +3331,7 @@ def test_to_uniform_times_disjoint_intervals():
 
 def test_to_uniform_times_disjoint_points():
     ann = create(
-        media_id="song_1",
+        media_id="song:1",
         payload_type="tag",
         extent_type="time",
         time=[0.0, 2.0],
@@ -3353,7 +3353,7 @@ def test_to_uniform_times_disjoint_points():
 def test_to_uniform_times_requires_disjoint_extent():
     # Overlapping intervals must raise error
     ann_overlap = create(
-        media_id="song_1",
+        media_id="song:1",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0, 1.0],
@@ -3367,7 +3367,7 @@ def test_to_uniform_times_requires_disjoint_extent():
 
     # Grouping is disjoint, but the overall extent is not -> MUST STILL RAISE!
     ann_grouped_disjoint = create(
-        media_id="song_1",
+        media_id="song:1",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0, 1.0],
@@ -3383,7 +3383,7 @@ def test_to_uniform_times_requires_disjoint_extent():
 
 def test_to_uniform_times_gap_and_fill_value():
     ann = create(
-        media_id="song_1",
+        media_id="song:1",
         payload_type="tag",
         extent_type="time_interval",
         time=[1.0],
@@ -3410,7 +3410,7 @@ def test_to_uniform_times_gap_and_fill_value():
 
 def test_to_uniform_times_validation_errors():
     ann = create(
-        media_id="song_1",
+        media_id="song:1",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0],
@@ -3442,7 +3442,7 @@ def test_to_uniform_times_validation_errors():
 
 def test_to_pixels_pixel_box():
     ann = create(
-        media_id="frame_1",
+        media_id="frame:1",
         payload_type="tag",
         extent_type="pixel_box",
         x=[0.0, 100.0],
@@ -3465,7 +3465,7 @@ def test_to_pixels_pixel_box():
 
 def test_to_pixels_overlap_modes():
     ann = create(
-        media_id="frame_1",
+        media_id="frame:1",
         payload_type="tag",
         extent_type="pixel_box",
         x=[0.0, 10.0],
@@ -3488,7 +3488,7 @@ def test_to_pixels_overlap_modes():
 
 def test_to_pixels_point_pixel():
     ann = create(
-        media_id="frame_1",
+        media_id="frame:1",
         payload_type="tag",
         extent_type="pixel",
         x=[10.0, 20.0],
@@ -3501,7 +3501,7 @@ def test_to_pixels_point_pixel():
 
 def test_to_pixels_validation_errors():
     ann = create(
-        media_id="frame_1",
+        media_id="frame:1",
         payload_type="tag",
         extent_type="pixel_box",
         x=[0.0],
@@ -3526,7 +3526,7 @@ def test_to_pixels_validation_errors():
 
     # Incompatible extent
     ann_time = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
@@ -3544,7 +3544,7 @@ def test_to_pixels_validation_errors():
 def test_sort_coverage_branches():
     # 1. Bare non-fraction extent column
     ann_bare_time = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         extent_type="time",
         time=[3.0, 1.0, 2.0],
@@ -3555,7 +3555,7 @@ def test_sort_coverage_branches():
 
     # 2. Bare confidence column
     ann_bare_conf = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         extent_type="time",
         confidence_type="likelihood",
@@ -3576,7 +3576,7 @@ def test_sort_coverage_branches():
     # TagPayload has 'value'; create an extent or confidence that also has 'value'
     # Or create an annotation with Grouping named 'value'
     ann_ambig = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         extent_type="time",
         time=[1.0, 2.0],
@@ -3588,7 +3588,7 @@ def test_sort_coverage_branches():
 
     # 5. Bare fraction extent axis sort
     ann_frac = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         extent_type="score_quarter",
         quarter=[[3, 1], [1, 1], [2, 1]],
@@ -3605,7 +3605,7 @@ def test_sort_coverage_branches():
 def test_shift_coverage_branches(monkeypatch):
     # 1. time_frequency_box on 'frequency' axis (kind == 'min_max')
     ann_tfbox = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         extent_type="time_frequency_box",
         time=[0.0],
@@ -3624,7 +3624,7 @@ def test_shift_coverage_branches(monkeypatch):
 
     # 2. text extent (integer axis, kind == 'point')
     ann_text = create(
-        media_id="text_1",
+        media_id="text:1",
         payload_type="tag",
         extent_type="text",
         offset=[5, 15],
@@ -3639,7 +3639,7 @@ def test_shift_coverage_branches(monkeypatch):
 
     # 3. time_uniform with no min_time / max_time
     ann_tu_nobounds = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         extent_type="time_uniform",
         start_time=1.0,
@@ -3661,7 +3661,7 @@ def test_shift_coverage_branches(monkeypatch):
 
     # 5. Fraction axis with invalid displacement
     ann_score = create(
-        media_id="score_1",
+        media_id="score:1",
         payload_type="tag",
         extent_type="score_quarter",
         quarter=[[0, 1]],
@@ -3681,7 +3681,7 @@ def test_shift_coverage_branches(monkeypatch):
 
     # 7. Float axis with invalid type
     ann_time = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
@@ -3694,7 +3694,7 @@ def test_shift_coverage_branches(monkeypatch):
 
     # 8. score_interval (origin_span, fraction axis) with bounds
     ann_score_int = create(
-        media_id="s1",
+        media_id="test:s1",
         payload_type="tag",
         extent_type="score_interval",
         quarter=[[1, 2]],
@@ -3710,7 +3710,7 @@ def test_shift_coverage_branches(monkeypatch):
 
     # 9. text_interval (origin_span, integer axis) with bounds
     ann_text_int = create(
-        media_id="txt1",
+        media_id="test:txt1",
         payload_type="tag",
         extent_type="text_interval",
         offset=[10],
@@ -3726,7 +3726,7 @@ def test_shift_coverage_branches(monkeypatch):
 
     # 10. time_interval with bounds
     ann_tint = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         extent_type="time_interval",
         time=[1.0],
@@ -3742,7 +3742,7 @@ def test_shift_coverage_branches(monkeypatch):
 
     # 11. text_interval without bounds
     ann_ti_nobounds = create(
-        media_id="txt1",
+        media_id="test:txt1",
         payload_type="tag",
         extent_type="text_interval",
         offset=[10],
@@ -3757,7 +3757,7 @@ def test_shift_coverage_branches(monkeypatch):
 
 def test_union_coverage_branches():
     ann1 = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
@@ -3765,7 +3765,7 @@ def test_union_coverage_branches():
     )
     # 1. Mismatched bopp_version
     ann_diff_ver = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time",
         time=[2.0],
@@ -3777,7 +3777,7 @@ def test_union_coverage_branches():
 
     # 2. Missing payload on first annotation
     ann_no_payload = Annotation(
-        media_id="m1",
+        media_id="test:m1",
         bopp_version="1.0",
         payload=None,  # type: ignore[arg-type]
         extent=Time(time=[1.0], disjoint=True, exhaustive=False),
@@ -3789,7 +3789,7 @@ def test_union_coverage_branches():
 
     # 3. Second operand has time_uniform
     ann_tu = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time_uniform",
         start_time=0.0,
@@ -3801,7 +3801,7 @@ def test_union_coverage_branches():
 
     # 4. Confidence mismatch: one has confidence, other does not
     ann_conf = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time",
         confidence_type="likelihood",
@@ -3816,7 +3816,7 @@ def test_union_coverage_branches():
 
     # 5. Groupings mismatch: one has groupings, other does not
     ann_group = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time",
         time=[2.0],
@@ -3830,7 +3830,7 @@ def test_union_coverage_branches():
 
     # 6. Groupings count mismatch
     ann_group_2 = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time",
         time=[3.0],
@@ -3845,7 +3845,7 @@ def test_union_coverage_branches():
 
     # 7. Groupings layer name mismatch
     ann_group_diffname = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time",
         time=[3.0],
@@ -3857,7 +3857,7 @@ def test_union_coverage_branches():
 
     # 8. Conflicting label mapping: label assigned to two different IDs
     ann_lbl1 = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
@@ -3865,7 +3865,7 @@ def test_union_coverage_branches():
         groupings=[{"name": "g", "ids": [0], "labels": {"verse": 0}}],
     )
     ann_lbl2 = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time",
         time=[2.0],
@@ -3877,7 +3877,7 @@ def test_union_coverage_branches():
 
     # 9. Confidence facet concatenation and bounds combination
     ann_c1 = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time",
         confidence_type="likelihood",
@@ -3888,7 +3888,7 @@ def test_union_coverage_branches():
         max_time=1.0,
     )
     ann_c2 = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time",
         confidence_type="likelihood",
@@ -3905,7 +3905,7 @@ def test_union_coverage_branches():
 
     # 10. Fraction extent min/max bounds combination
     ann_sq1 = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="score_quarter",
         quarter=[[1, 4]],
@@ -3914,7 +3914,7 @@ def test_union_coverage_branches():
         max_quarter=[1, 4],
     )
     ann_sq2 = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="score_quarter",
         quarter=[[1, 2]],
@@ -3927,28 +3927,29 @@ def test_union_coverage_branches():
     assert res_sq.extent.max_quarter == [1, 2]
 
     # 11. Parents lineage: operand with existing parents and operand with no ID
+    parent_123 = "00000000-0000-5000-8000-000000000123"
     ann_with_parents = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
         value=["a"],
-        parents=["parent_123"],
+        parents=[parent_123],
     )
     ann_no_id = Annotation(
-        media_id="m1",
+        media_id="test:m1",
         bopp_version="1.0",
         payload=TagPayload(value=["b"]),
         extent=Time(time=[2.0], disjoint=True, exhaustive=False),
     )
     with pytest.warns(UserWarning, match="Unioning an annotation with no ID"):
         res_parents = union(ann_with_parents, ann_no_id)
-    assert "parent_123" in res_parents.parents
+    assert parent_123 in res_parents.parents
     assert ann_with_parents.id in res_parents.parents
 
     # 12. Pure payload annotations without extent (extent is UNSET)
-    ann_pure1 = create(media_id="m1", payload_type="tag", value=["a"])
-    ann_pure2 = create(media_id="m1", payload_type="tag", value=["b"])
+    ann_pure1 = create(media_id="test:m1", payload_type="tag", value=["a"])
+    ann_pure2 = create(media_id="test:m1", payload_type="tag", value=["b"])
     res_pure = union(ann_pure1, ann_pure2)
     assert res_pure.payload.value == ["a", "b"]
     assert res_pure.extent is msgspec.UNSET
@@ -3959,7 +3960,7 @@ def test_union_coverage_branches():
 
     # 14. Conflicting label-to-id mapping in grouping
     ann_lid1 = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
@@ -3967,7 +3968,7 @@ def test_union_coverage_branches():
         groupings=[{"name": "g", "ids": [0], "labels": {"lbl_a": 0}}],
     )
     ann_lid2 = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time",
         time=[2.0],
@@ -3979,7 +3980,7 @@ def test_union_coverage_branches():
 
     # 15. Groupings without labels
     ann_nolbl1 = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
@@ -3987,7 +3988,7 @@ def test_union_coverage_branches():
         groupings=[{"name": "g", "ids": [0]}],
     )
     ann_nolbl2 = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time",
         time=[2.0],
@@ -3999,30 +4000,31 @@ def test_union_coverage_branches():
     assert res_nolbl.groupings[0].labels is msgspec.UNSET
 
     # 16. Operands sharing a parent ID
+    common_parent = "00000000-0000-5000-8000-000000000999"
     ann_p1 = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
         value=["a"],
-        parents=["common_parent"],
+        parents=[common_parent],
     )
     ann_p2 = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time",
         time=[2.0],
         value=["b"],
-        parents=["common_parent"],
+        parents=[common_parent],
     )
     res_shared_p = union(ann_p1, ann_p2)
-    assert res_shared_p.parents.count("common_parent") == 1
+    assert res_shared_p.parents.count(common_parent) == 1
 
 
 def test_to_uniform_times_coverage_branches():
     # 1. Missing extent
     ann_no_extent = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         value=["a"],
     )
@@ -4033,7 +4035,7 @@ def test_to_uniform_times_coverage_branches():
 
     # 2. Incompatible extent (pixel)
     ann_pixel = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="pixel",
         x=[1.0],
@@ -4047,7 +4049,7 @@ def test_to_uniform_times_coverage_branches():
 
     # 3. Conversion from time_uniform to time_uniform
     ann_tu = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time_uniform",
         start_time=0.0,
@@ -4060,7 +4062,7 @@ def test_to_uniform_times_coverage_branches():
 
     # 4. Empty annotation with explicit start/end time, and without them
     ann_empty = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time",
         time=[],
@@ -4078,7 +4080,7 @@ def test_to_uniform_times_coverage_branches():
 
     # 5. Multi-column payload with dict fill_value and scalar fill_value error
     ann_mood = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="mood_thayer",
         extent_type="time",
         time=[1.0],
@@ -4116,7 +4118,7 @@ def test_to_uniform_times_coverage_branches():
 
     # 6. Invalid grouping fill value in dict
     ann_with_g = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
@@ -4136,7 +4138,7 @@ def test_to_uniform_times_coverage_branches():
 
     # 7. Interval extent with overlap='first'
     ann_int = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0, 1.0],
@@ -4149,7 +4151,7 @@ def test_to_uniform_times_coverage_branches():
 
     # 8. Point extent method='previous' with timestamp before first point (gap)
     ann_pt = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time",
         time=[2.0],
@@ -4167,7 +4169,7 @@ def test_to_uniform_times_coverage_branches():
 
     # 9. Confidence facet resampling with gap (and validation)
     ann_conf = create(
-        media_id="m1",
+        media_id="test:m1",
         payload_type="tag",
         extent_type="time",
         confidence_type="likelihood",
@@ -4233,7 +4235,7 @@ def test_to_uniform_times_coverage_branches():
 def test_to_pixels_coverage_branches():
     # 1. Empty query points
     ann_box = create(
-        media_id="img_1",
+        media_id="img:1",
         payload_type="tag",
         extent_type="pixel_box",
         x=[0.0],
@@ -4249,7 +4251,7 @@ def test_to_pixels_coverage_branches():
 
     # 2. Empty source annotation
     ann_empty_src = create(
-        media_id="img_1",
+        media_id="img:1",
         payload_type="tag",
         extent_type="pixel_box",
         x=[],
@@ -4263,7 +4265,7 @@ def test_to_pixels_coverage_branches():
 
     # 3. Global annotation without extent (broadcast)
     ann_global = create(
-        media_id="img_1",
+        media_id="img:1",
         payload_type="tag",
         value=["global_tag"],
     )
@@ -4274,7 +4276,7 @@ def test_to_pixels_coverage_branches():
 
     # 4. Point pixel extent with overlap='multiple', 'first', 'latest'
     ann_px_dup = create(
-        media_id="img_1",
+        media_id="img:1",
         payload_type="tag",
         extent_type="pixel",
         x=[5.0, 5.0],
@@ -4292,7 +4294,7 @@ def test_to_pixels_coverage_branches():
 
     # 5. Multi-column payload with dict fill_value and scalar fill_value error
     ann_mood_box = create(
-        media_id="img_1",
+        media_id="img:1",
         payload_type="mood_thayer",
         extent_type="pixel_box",
         x=[0.0],
@@ -4325,7 +4327,7 @@ def test_to_pixels_coverage_branches():
 
     # 6. Invalid grouping fill value in dict
     ann_box_g = create(
-        media_id="img_1",
+        media_id="img:1",
         payload_type="tag",
         extent_type="pixel_box",
         x=[0.0],
@@ -4346,7 +4348,7 @@ def test_to_pixels_coverage_branches():
 
     # 7. Confidence facet resampling with gap in to_pixels
     ann_box_conf = create(
-        media_id="img_1",
+        media_id="img:1",
         payload_type="tag",
         extent_type="pixel_box",
         confidence_type="likelihood",
@@ -4378,7 +4380,7 @@ def test_to_pixels_coverage_branches():
 
     # 10. Pixel box extent with overlap='first'
     ann_boxes_overlap = create(
-        media_id="img_1",
+        media_id="img:1",
         payload_type="tag",
         extent_type="pixel_box",
         x=[0.0, 0.0],
@@ -4414,7 +4416,7 @@ def test_copilot_union_and_resampling_coverage(monkeypatch):
 
     # 1. Union payload column mismatch (optional column voiced)
     ann_freq1 = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="frequency_hz",
         extent_type="time",
         time=[1.0],
@@ -4422,7 +4424,7 @@ def test_copilot_union_and_resampling_coverage(monkeypatch):
         voiced=[True],
     )
     ann_freq2 = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="frequency_hz",
         extent_type="time",
         time=[2.0],
@@ -4433,7 +4435,7 @@ def test_copilot_union_and_resampling_coverage(monkeypatch):
 
     # 2. Union payload scalar mismatch (ext_schema)
     ann_ext1 = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="ext",
         ext_schema="schema_a",
         extent_type="time",
@@ -4441,7 +4443,7 @@ def test_copilot_union_and_resampling_coverage(monkeypatch):
         value=["v1"],
     )
     ann_ext2 = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="ext",
         ext_schema="schema_b",
         extent_type="time",
@@ -4455,7 +4457,7 @@ def test_copilot_union_and_resampling_coverage(monkeypatch):
 
     # 3. Union confidence column mismatch
     ann_conf1 = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         extent_type="time",
         confidence_type="agreement",
@@ -4465,7 +4467,7 @@ def test_copilot_union_and_resampling_coverage(monkeypatch):
         num_annotators=[5],
     )
     ann_conf2 = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         extent_type="time",
         confidence_type="agreement",
@@ -4478,7 +4480,7 @@ def test_copilot_union_and_resampling_coverage(monkeypatch):
 
     # 4. Union confidence scalar mismatch
     ann_conf_s1 = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         extent_type="time",
         confidence_type="agreement",
@@ -4488,7 +4490,7 @@ def test_copilot_union_and_resampling_coverage(monkeypatch):
         num_annotators_common=5,
     )
     ann_conf_s2 = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         extent_type="time",
         confidence_type="agreement",
@@ -4505,7 +4507,7 @@ def test_copilot_union_and_resampling_coverage(monkeypatch):
 
     # 5. Fallback observation count via groupings when source_cols is empty
     ann_global = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         value=["g1"],
         groupings=[{"name": "layer1", "ids": [0]}],
@@ -4517,7 +4519,7 @@ def test_copilot_union_and_resampling_coverage(monkeypatch):
         assert len(res_t.groupings[0].ids) == 1
 
         ann_tu = create(
-            media_id="t1",
+            media_id="test:t1",
             payload_type="tag",
             extent_type="time_uniform",
             sampling_period=1.0,
@@ -4541,7 +4543,7 @@ def test_more_coverage_remaining_branches():
 
     # 1. trim invalid target field on time_uniform
     ann_tu = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         extent_type="time_uniform",
         sampling_period=1.0,
@@ -4553,7 +4555,7 @@ def test_more_coverage_remaining_branches():
 
     # 2. trim on time_uniform with only max_time set
     ann_tu_max = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         extent_type="time_uniform",
         sampling_period=1.0,
@@ -4590,7 +4592,7 @@ def test_copilot_bounds_and_drift_fixes():
 
     # 1. Union aggregating effective bounds from unbounded operands
     ann1 = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0],
@@ -4604,7 +4606,7 @@ def test_copilot_bounds_and_drift_fixes():
     assert ann1.extent.exhaustive is True
 
     ann2 = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         extent_type="time_interval",
         time=[10.0],
@@ -4618,7 +4620,7 @@ def test_copilot_bounds_and_drift_fixes():
 
     # 2. Recomputing grouping disjointedness after resampling in to_pixels and to_times
     ann_group = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         extent_type="pixel",
         x=[0.0, 1.0],
@@ -4631,7 +4633,7 @@ def test_copilot_bounds_and_drift_fixes():
     assert res_px_dup.groupings[0].disjoint is False
 
     ann_t_group = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         extent_type="time",
         time=[0.0, 1.0],
@@ -4644,7 +4646,7 @@ def test_copilot_bounds_and_drift_fixes():
 
     # 3. Marker resampling without column carriers rejected
     ann_marker = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="marker",
         extent_type="time",
         time=[0.0, 2.0],
@@ -4658,7 +4660,7 @@ def test_copilot_bounds_and_drift_fixes():
 
     # 4. Reject non-finite bounds in to_uniform_times
     ann_time = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         extent_type="time",
         time=[0.0, 1.0],
@@ -4671,7 +4673,7 @@ def test_copilot_bounds_and_drift_fixes():
 
     # 5. Floating point endpoint drift in to_uniform_times
     ann_drift = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0],
@@ -4684,7 +4686,7 @@ def test_copilot_bounds_and_drift_fixes():
 
     # 6. Global resampling with multiple rows under overlap strategies
     ann_global_multi = create(
-        media_id="t1",
+        media_id="test:t1",
         payload_type="tag",
         value=["a", "b"],
     )
@@ -4716,7 +4718,7 @@ def test_copilot_bounds_and_drift_fixes():
 
 def test_union_sandbox_and_metadata_behavior():
     ann1 = create(
-        media_id="song_1",
+        media_id="song:1",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
@@ -4724,14 +4726,14 @@ def test_union_sandbox_and_metadata_behavior():
         sandbox={"foo": "bar", "shared": 1},
     )
     ann2 = create(
-        media_id="song_1",
+        media_id="song:1",
         payload_type="tag",
         extent_type="time",
         time=[2.0],
         value=["b"],
     )
     ann3 = create(
-        media_id="song_1",
+        media_id="song:1",
         payload_type="tag",
         extent_type="time",
         time=[3.0],
@@ -4748,14 +4750,14 @@ def test_union_sandbox_and_metadata_behavior():
 
     # Verify union with no sandboxes on any operand
     ann_no_s1 = create(
-        media_id="song_1",
+        media_id="song:1",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
         value=["a"],
     )
     ann_no_s2 = create(
-        media_id="song_1",
+        media_id="song:1",
         payload_type="tag",
         extent_type="time",
         time=[2.0],
@@ -4765,3 +4767,95 @@ def test_union_sandbox_and_metadata_behavior():
     assert res_no_s.sandbox is msgspec.UNSET
     assert isinstance(res_no_s.metadata, DerivedAnnotationMetadata)
     assert res_no_s.metadata.transform == "union"
+
+
+def test_transforms_010_fixes():
+    # 1. to_times(..., method="previous") on unsorted timestamps
+    ann_unsorted = create(
+        media_id="track:unsorted",
+        payload_type="tag",
+        extent_type="time",
+        time=[3.0, 1.0, 2.0],
+        value=["c", "a", "b"],
+    )
+    res_prev = to_times(
+        ann_unsorted, times=[1.5, 2.5, 0.5], method="previous", fill_value="gap"
+    )
+    assert res_prev.payload.value == ["a", "b", "gap"]
+    assert res_prev.extent.time == [1.5, 2.5, 0.5]
+
+    # 2. overlap="latest" tie-breaking on equal start times picks highest index
+    ann_tied = create(
+        media_id="track:tied",
+        payload_type="tag",
+        extent_type="time_interval",
+        time=[1.0, 1.0],
+        duration=[2.0, 2.0],
+        value=["first_lbl", "second_lbl"],
+    )
+    res_tied = to_times(ann_tied, times=[1.5], overlap="latest")
+    assert res_tied.payload.value == ["second_lbl"]
+
+    # 3. union() of sparse exhaustive=False continuous point extents stays exhaustive=False
+    ann_pt1 = create(
+        media_id="track:pt",
+        payload_type="tag",
+        extent_type="time",
+        time=[0.0, 1.0],
+        value=["a", "b"],
+        exhaustive=False,
+    )
+    ann_pt2 = create(
+        media_id="track:pt",
+        payload_type="tag",
+        extent_type="time",
+        time=[2.0, 3.0],
+        value=["c", "d"],
+        exhaustive=False,
+    )
+    res_pt_union = union(ann_pt1, ann_pt2)
+    assert res_pt_union.extent.exhaustive is False
+
+    # 4. shift() / trim() producing invalid coordinate bounds raises BoppValidationError
+    ann_text = create(
+        media_id="doc:1",
+        payload_type="tag",
+        extent_type="text",
+        offset=[5, 10],
+        value=["a", "b"],
+    )
+    with pytest.raises(BoppValidationError):
+        shift(ann_text, -10)
+
+    ann_sph = create(
+        media_id="audio:sph",
+        payload_type="tag",
+        extent_type="spherical",
+        azimuth=[170.0],
+        elevation=[0.0],
+        radius=[1.0],
+        value=["s"],
+    )
+    with pytest.raises(BoppValidationError):
+        shift(ann_sph, 20.0, target_field="azimuth")
+
+    # 5. Derived metadata sets software=f"bopp=={bopp.__version__}"
+    expected_sw = f"bopp=={bopp.__version__}"
+    assert res_prev.metadata.software == expected_sw
+    assert res_pt_union.metadata.software == expected_sw
+    assert filter_by(ann_unsorted, lambda v: v == "a", target="value").metadata.software == expected_sw
+    assert trim(ann_unsorted, start=1.5).metadata.software == expected_sw
+    assert shift(ann_unsorted, 1.0).metadata.software == expected_sw
+
+    # 6. to_times() on empty Time annotation fills all requested times
+    ann_empty_pt = create(
+        media_id="track:empty_pt",
+        payload_type="tag",
+        extent_type="time",
+        empty=True,
+    )
+    res_empty_pt = to_times(ann_empty_pt, times=[0.5, 1.5], fill_value="none")
+    assert res_empty_pt.payload.value == ["none", "none"]
+    assert res_empty_pt.extent.time == [0.5, 1.5]
+
+

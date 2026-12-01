@@ -15,7 +15,9 @@ type ValueItem = Annotated[
 ]
 
 
-class ChordPayload(Struct, tag_field="payload_type", tag="chord"):
+class ChordPayload(
+    Struct, forbid_unknown_fields=True, tag_field="payload_type", tag="chord"
+):
     value: Annotated[
         list[ValueItem],
         Meta(description="A musical chord string in extended Harte notation."),

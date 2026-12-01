@@ -10,7 +10,7 @@ from msgspec import UNSET, Meta, Struct, UnsetType
 type OffsetItem = Annotated[int, Meta(ge=0)]
 
 
-class Text(Struct, tag_field="extent_type", tag="text"):
+class Text(Struct, forbid_unknown_fields=True, tag_field="extent_type", tag="text"):
     """
     Character point offsets in text.
     """

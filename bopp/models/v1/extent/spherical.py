@@ -16,7 +16,9 @@ type ElevationItem = Annotated[float, Meta(ge=-90.0, le=90.0)]
 type Radiu = Annotated[float, Meta(ge=0.0)]
 
 
-class SphericalExtent(Struct, tag_field="extent_type", tag="spherical"):
+class SphericalExtent(
+    Struct, forbid_unknown_fields=True, tag_field="extent_type", tag="spherical"
+):
     """
     3D spatial coordinates in spherical coordinates (azimuth, elevation, radius).
     """

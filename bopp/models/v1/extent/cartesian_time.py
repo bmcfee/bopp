@@ -8,7 +8,9 @@ from typing import Annotated
 from msgspec import UNSET, Meta, Struct, UnsetType
 
 
-class CartesianTimeExtent(Struct, tag_field="extent_type", tag="cartesian_time"):
+class CartesianTimeExtent(
+    Struct, forbid_unknown_fields=True, tag_field="extent_type", tag="cartesian_time"
+):
     """
     Spatiotemporal point coordinates in Cartesian space with timestamps.
     """

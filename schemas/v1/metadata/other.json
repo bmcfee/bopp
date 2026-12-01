@@ -13,5 +13,9 @@
             "description": "Notes or comments about the annotation."
         }
     },
-    "required": ["metadata_type", "notes"]
+    "required": [
+        "metadata_type",
+        "notes"
+    ],
+    "additionalProperties": false
 }

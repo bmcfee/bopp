@@ -8,7 +8,9 @@ from typing import Annotated
 from msgspec import Meta, Struct
 
 
-class AnnotationMetadataOther(Struct, tag_field="metadata_type", tag="other"):
+class AnnotationMetadataOther(
+    Struct, forbid_unknown_fields=True, tag_field="metadata_type", tag="other"
+):
     """
     Metadata for annotations from unknown sources
     """

@@ -629,7 +629,7 @@ def test_extend_mismatch_errors():
     ann_diff_payload = bopp.create(
         media_id="track:1",
         payload_type="beat",
-        value=[1.0],
+        value=[1],
     )
     with pytest.raises(bopp.BoppArgumentError, match="Payload type mismatch"):
         ann1.extend(ann_diff_payload)
@@ -709,11 +709,11 @@ def test_append_with_confidence_facet():
 
 def test_extend_edge_cases_and_coverage(monkeypatch):
     a1 = bopp.create(
-        media_id="m", payload_type="tag", extent_type="time", time=[0.0], value=["a"]
+        media_id="test:m", payload_type="tag", extent_type="time", time=[0.0], value=["a"]
     )
     # Extent mismatch
     a_ext = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time_interval",
         time=[1.0],
@@ -725,7 +725,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # bopp_version mismatch
     a_ver = bopp.create(
-        media_id="m", payload_type="tag", extent_type="time", time=[1.0], value=["b"]
+        media_id="test:m", payload_type="tag", extent_type="time", time=[1.0], value=["b"]
     )
     a_ver.bopp_version = "v99"
     with pytest.raises(bopp.BoppArgumentError, match="bopp_version mismatch"):
@@ -733,7 +733,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Confidence mismatch
     a_conf1 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         confidence_type="likelihood",
@@ -742,7 +742,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         value=["a"],
     )
     a_conf2 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         confidence_type="variance",
@@ -755,7 +755,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Both have confidence (line 1047)
     a_conf3 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         confidence_type="likelihood",
@@ -768,7 +768,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Grouping layer count mismatch
     a_grp1 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         time=[0.0],
@@ -776,7 +776,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         groupings=[bopp.create_grouping("g1", [0])],
     )
     a_grp2 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
@@ -791,7 +791,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Grouping name mismatch
     a_grp3 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
@@ -803,7 +803,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Target grouping has UNSET labels, src has labels (line 1056)
     a_unlbl = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         time=[0.0],
@@ -811,7 +811,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         groupings=[bopp.create_grouping("g", [0])],
     )
     a_lbl = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
@@ -958,7 +958,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Second annotation has UNSET id (branch 1071->1073)
     a2_no_id = bopp.create(
-        media_id="m", payload_type="tag", extent_type="time", time=[1.0], value=["b"]
+        media_id="test:m", payload_type="tag", extent_type="time", time=[1.0], value=["b"]
     )
     a2_no_id.id = msgspec.UNSET
     ext_no_id = a1.extend(a2_no_id, inplace=False)
@@ -967,7 +967,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
     # derive=False with another annotation (branch 1075->1083)
     meta = bopp.create_metadata("human", annotator_id="alice", tool="sv")
     a1_meta = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         time=[0.0],
@@ -985,7 +985,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Extend within explicit bounds (branches 1097->1112 and 1115->1089)
     ann_b1 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time_interval",
         time=[1.0],
@@ -995,7 +995,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         max_time=10.0,
     )
     ann_b2 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time_interval",
         time=[2.0],
@@ -1009,7 +1009,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
     # Non-columnar settings mismatch tests
     # Scalar payload field mismatch
     ann_p_scalar1 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="lyrics",
         extent_type="time",
         time=[0.0],
@@ -1017,7 +1017,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         language="en",
     )
     ann_p_scalar2 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="lyrics",
         extent_type="time",
         time=[1.0],
@@ -1031,7 +1031,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Scalar confidence field mismatch
     ann_c_scalar1 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         confidence_type="agreement",
@@ -1041,7 +1041,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         num_annotators_common=5,
     )
     ann_c_scalar2 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         confidence_type="agreement",
@@ -1058,7 +1058,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Uniform extent sampling_period and start_time mismatch
     ann_u_sp1 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time_uniform",
         start_time=0.0,
@@ -1066,7 +1066,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         value=["a"],
     )
     ann_u_sp2 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time_uniform",
         start_time=1.0,
@@ -1077,7 +1077,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         ann_u_sp1.extend(ann_u_sp2)
 
     ann_u_st_bad = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time_uniform",
         start_time=5.0,
@@ -1089,7 +1089,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Extent disjoint & exhaustive settings mismatch
     ann_disj1 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0],
@@ -1098,7 +1098,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         disjoint=True,
     )
     ann_disj2 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time_interval",
         time=[1.0],
@@ -1112,7 +1112,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         ann_disj1.extend(ann_disj2)
 
     ann_exh1 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0],
@@ -1121,7 +1121,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         exhaustive=True,
     )
     ann_exh2 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time_interval",
         time=[1.0],
@@ -1136,7 +1136,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Grouping disjoint & exhaustive settings mismatch
     ann_grp_d1 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         time=[0.0],
@@ -1144,7 +1144,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         groupings=[bopp.create_grouping("layer", [0], disjoint=True)],
     )
     ann_grp_d2 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
@@ -1157,7 +1157,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         ann_grp_d1.extend(ann_grp_d2)
 
     ann_grp_e1 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         time=[0.0],
@@ -1165,7 +1165,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         groupings=[bopp.create_grouping("layer", [0], exhaustive=True)],
     )
     ann_grp_e2 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
@@ -1179,7 +1179,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Optional column mismatch when n_obs_target > 0
     ann_opt1 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="relation",
         extent_type="time",
         time=[0.0],
@@ -1187,45 +1187,45 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         value=["a"],
     )
     ann_opt2 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="relation",
         extent_type="time",
         time=[1.0],
         performance_id="perf1",
         value=["b"],
-        relation=["r1"],
+        relation=["cover"],
     )
     with pytest.raises(bopp.BoppArgumentError, match="Payload column mismatch"):
         ann_opt1.extend(ann_opt2)
 
     # Empty target adopting optional columns and non-columnar settings
     ann_empty_rel = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="relation",
         extent_type="time_interval",
         performance_id="perf1",
         empty=True,
     )
     ann_full_rel = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="relation",
         extent_type="time_interval",
         time=[0.0],
         duration=[1.0],
         performance_id="perf1",
         value=["a"],
-        relation=["r1"],
+        relation=["cover"],
         disjoint=True,
         exhaustive=True,
     )
     ext_from_empty = ann_empty_rel.extend(ann_full_rel, inplace=False)
-    assert ext_from_empty.payload.relation == ["r1"]
+    assert ext_from_empty.payload.relation == ["cover"]
     assert ext_from_empty.extent.disjoint is True
     assert ext_from_empty.extent.exhaustive is True
 
     # Sanity checks warning: disjoint violation when extending from another annotation
     ann_dj_a = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0],
@@ -1234,7 +1234,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         disjoint=True,
     )
     ann_dj_b = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time_interval",
         time=[1.0],
@@ -1247,7 +1247,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Sanity checks warning: point time disjoint violation
     ann_pt_a = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         time=[2.0],
@@ -1255,7 +1255,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         disjoint=True,
     )
     ann_pt_b = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
@@ -1267,7 +1267,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Sanity checks warning: score_interval disjoint violation
     ann_si_a = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="score_interval",
         quarter=[[0, 1]],
@@ -1276,7 +1276,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         disjoint=True,
     )
     ann_si_b = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="score_interval",
         quarter=[[1, 1]],
@@ -1289,7 +1289,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Sanity checks warning: score_quarter disjoint violation
     ann_sq_a = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="score_quarter",
         quarter=[[2, 1]],
@@ -1297,7 +1297,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         disjoint=True,
     )
     ann_sq_b = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="score_quarter",
         quarter=[[1, 1]],
@@ -1309,7 +1309,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Sanity checks warning: exhaustive gap violation
     ann_ex_a = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0],
@@ -1318,7 +1318,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         exhaustive=True,
     )
     ann_ex_b = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time_interval",
         time=[2.0],
@@ -1331,7 +1331,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Sanity checks warning: score_interval exhaustive gap violation
     ann_siex_a = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="score_interval",
         quarter=[[0, 1]],
@@ -1340,7 +1340,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         exhaustive=True,
     )
     ann_siex_b = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="score_interval",
         quarter=[[3, 1]],
@@ -1353,7 +1353,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Sanity checks warning: grouping layer disjoint violation
     ann_gdj_a = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0],
@@ -1362,7 +1362,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         groupings=[bopp.create_grouping("layer", [0], disjoint=True)],
     )
     ann_gdj_b = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time_interval",
         time=[1.0],
@@ -1375,7 +1375,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Clean non-violating extensions for disjoint, exhaustive, and grouping disjoint
     ann_clean1 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time_interval",
         time=[0.0],
@@ -1386,7 +1386,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         groupings=[bopp.create_grouping("layer", [0], disjoint=True)],
     )
     ann_clean2 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time_interval",
         time=[2.0],
@@ -1401,7 +1401,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Clean score_interval extension
     ann_si_c1 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="score_interval",
         quarter=[[0, 1]],
@@ -1411,7 +1411,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         exhaustive=True,
     )
     ann_si_c2 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="score_interval",
         quarter=[[2, 1]],
@@ -1425,7 +1425,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Clean score_quarter and point time extensions
     ann_sq_c1 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="score_quarter",
         quarter=[[1, 1]],
@@ -1433,7 +1433,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         disjoint=True,
     )
     ann_sq_c2 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="score_quarter",
         quarter=[[2, 1]],
@@ -1443,7 +1443,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
     ann_sq_c1.extend(ann_sq_c2, inplace=False)
 
     ann_pt_c1 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
@@ -1451,7 +1451,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         disjoint=True,
     )
     ann_pt_c2 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         time=[2.0],
@@ -1462,7 +1462,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Empty uniform extent adopting settings
     ann_empty_u = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time_uniform",
         start_time=0.0,
@@ -1471,7 +1471,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         groupings=[bopp.create_grouping("layer", ids=[], disjoint=True)],
     )
     ann_src_u = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time_uniform",
         start_time=0.0,
@@ -1485,14 +1485,14 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Scalar confidence match and optional confidence reconciliation on empty
     ann_empty_c = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         confidence_type="agreement",
         empty=True,
     )
     ann_full_c = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         confidence_type="agreement",
@@ -1508,7 +1508,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Confidence optional column mismatch when n_obs_target > 0
     ann_c_mismatch1 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         confidence_type="agreement",
@@ -1522,7 +1522,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Empty target adopting grouping disjoint/exhaustive
     ann_empty_lyr = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="lyrics",
         extent_type="time",
         language="en",
@@ -1532,7 +1532,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         ],
     )
     ann_full_lyr = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="lyrics",
         extent_type="time",
         time=[0.0],
@@ -1547,7 +1547,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Empty target with conflicting explicit scalar payload
     ann_empty_lyr_conflict = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="lyrics",
         extent_type="time",
         language="fr",
@@ -1561,14 +1561,14 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Empty target adopting optional scalar payload field (e.g. object.description)
     ann_empty_obj = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="object",
         extent_type="time",
         empty=True,
     )
     assert ann_empty_obj.payload.description is msgspec.UNSET
     ann_full_obj = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="object",
         extent_type="time",
         time=[0.0],
@@ -1580,7 +1580,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Empty target reconciling optional payload column
     ann_empty_rel = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="relation",
         extent_type="time",
         performance_id="p1",
@@ -1588,7 +1588,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
     )
     ann_empty_rel.payload.relation = msgspec.UNSET
     ann_full_rel = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="relation",
         extent_type="time",
         performance_id="p1",
@@ -1601,7 +1601,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Empty target reconciling optional confidence column
     ann_empty_agree = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         confidence_type="agreement",
@@ -1609,7 +1609,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
     )
     ann_empty_agree.confidence.num_annotators = msgspec.UNSET
     ann_full_agree = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         confidence_type="agreement",
@@ -1627,7 +1627,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Exhaustive check on score_interval with consecutive observations
     ann_score1 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="score_interval",
         quarter=[[0, 1]],
@@ -1636,7 +1636,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         exhaustive=True,
     )
     ann_score2 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="score_interval",
         quarter=[[1, 1]],
@@ -1649,7 +1649,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
 
     # Exhaustive check on time extent (tag != time_interval and tag != score_interval)
     ann_t_ex1 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         time=[0.0],
@@ -1657,7 +1657,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         exhaustive=True,
     )
     ann_t_ex2 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
@@ -1678,7 +1678,7 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
         return p, e, c, g
 
     a_ext_col_src = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         extent_type="time",
         time=[1.0],
@@ -1690,8 +1690,8 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
     monkeypatch.undo()
 
     # Annotation with no payload (branch 1042->1052)
-    fake_ann1 = bopp.create(media_id="m", payload_type="tag", empty=True)
-    fake_ann2 = bopp.create(media_id="m", payload_type="tag", empty=True)
+    fake_ann1 = bopp.create(media_id="test:m", payload_type="tag", empty=True)
+    fake_ann2 = bopp.create(media_id="test:m", payload_type="tag", empty=True)
     fake_ann1.payload = None
     fake_ann2.payload = None
     ext_no_payload = bopp.extend(fake_ann1, fake_ann2, inplace=False)
@@ -1700,3 +1700,259 @@ def test_extend_edge_cases_and_coverage(monkeypatch):
     # Unsupported observations type (line 1135)
     with pytest.raises(bopp.BoppArgumentError, match="Unsupported observations type"):
         a1.extend(42)
+
+
+def test_append_and_extend_010_fixes():
+    # 1. Grouping name shadowing facet column in append()
+    ann = bopp.create(
+        media_id="test:m",
+        payload_type="tag",
+        extent_type="time",
+        time=[0.0],
+        value=["a"],
+        groupings=[{"name": "time", "ids": [0]}],
+    )
+    with pytest.raises(bopp.BoppArgumentError, match="Ambiguous field 'time'"):
+        ann.append({"time": 1.0, "value": "b"})
+
+    # 2. Atomic rollback of extend(..., inplace=True) on mid-batch error
+    target = bopp.create(
+        media_id="test:m",
+        payload_type="tag",
+        extent_type="time",
+        time=[0.0],
+        value=["init"],
+    )
+    orig_id = target.id
+    with pytest.raises(bopp.BoppArgumentError):
+        target.extend(
+            [
+                {"time": 1.0, "value": "ok"},
+                {"time": 2.0},  # missing value triggers failure
+            ],
+            inplace=True,
+        )
+    assert target.extent.time == [0.0]
+    assert target.payload.value == ["init"]
+    assert target.id == orig_id
+
+    # 3. Columnar dict with non-sequence/str/bytes rejected
+    for bad_col in ("scalar_str", b"scalar_bytes", 123):
+        with pytest.raises(bopp.BoppArgumentError, match="must be a sequence"):
+            target.extend({"time": [1.0], "value": bad_col})
+
+    # 4. extend(AnnotationDataFrame) and extend(canonical_df)
+    src = bopp.create(
+        media_id="test:m",
+        payload_type="tag",
+        extent_type="time",
+        time=[1.0, 2.0],
+        value=["x", "y"],
+    )
+    adf = bopp.to_dataframe(src, backend="polars")
+    res_adf = target.extend(adf, inplace=False)
+    assert res_adf.extent.time == [0.0, 1.0, 2.0]
+    assert res_adf.payload.value == ["init", "x", "y"]
+
+    res_df = target.extend(adf.df, inplace=False)
+    assert res_df.extent.time == [0.0, 1.0, 2.0]
+
+    # 5. Generalized disjoint/exhaustive warnings on non-time extents (midi_interval, text_interval)
+    ann_midi = bopp.create(
+        media_id="midi:1",
+        payload_type="tag",
+        extent_type="midi_interval",
+        tick=[0.0],
+        duration=[10.0],
+        value=["n1"],
+        disjoint=True,
+        exhaustive=True,
+    )
+    with pytest.warns(UserWarning, match="disjoint=True"):
+        ann_midi.append({"tick": 5.0, "duration": 10.0, "value": "n2"})
+    with pytest.warns(UserWarning, match="exhaustive=True"):
+        ann_midi.append({"tick": 20.0, "duration": 5.0, "value": "n3"})
+
+    ann_text = bopp.create(
+        media_id="doc:1",
+        payload_type="tag",
+        extent_type="text_interval",
+        offset=[0],
+        length=[5],
+        value=["w1"],
+        exhaustive=True,
+    )
+    with pytest.warns(UserWarning, match="exhaustive=True"):
+        ann_text.append({"offset": 10, "length": 3, "value": "w2"})
+
+    # 6. Multi-axis (time_frequency_box) disjoint/exhaustive/grouping warnings in append & extend
+    ann_tf = bopp.create(
+        media_id="audio:tf",
+        payload_type="tag",
+        extent_type="time_frequency_box",
+        time=[0.0],
+        duration=[2.0],
+        freq_min=[100.0],
+        freq_max=[200.0],
+        value=["b1"],
+        disjoint=True,
+        exhaustive=True,
+        groupings=[{"name": "g", "ids": [0], "disjoint": True}],
+    )
+    with pytest.warns(UserWarning):
+        ann_tf.append(
+            {
+                "time": 1.0,
+                "duration": 1.0,
+                "freq_min": 150.0,
+                "freq_max": 250.0,
+                "value": "b2",
+                "g": 0,
+            }
+        )
+    with pytest.warns(UserWarning, match="uncovered gaps"):
+        ann_tf.append(
+            {
+                "time": 10.0,
+                "duration": 1.0,
+                "freq_min": 100.0,
+                "freq_max": 200.0,
+                "value": "b3",
+                "g": -1,
+            }
+        )
+    ann_tf_src = bopp.create(
+        media_id="audio:tf",
+        payload_type="tag",
+        extent_type="time_frequency_box",
+        time=[1.0],
+        duration=[1.0],
+        freq_min=[150.0],
+        freq_max=[250.0],
+        value=["b_src"],
+        disjoint=True,
+        exhaustive=True,
+        groupings=[{"name": "g", "ids": [0], "disjoint": True}],
+    )
+    with pytest.warns(UserWarning):
+        ann_tf.extend(ann_tf_src)
+
+    # 7. Point-extent grouping disjoint warning with -1 skipped in append & extend
+    ann_pt_grp = bopp.create(
+        media_id="audio:ptg",
+        payload_type="tag",
+        extent_type="time",
+        time=[0.0, 1.0],
+        value=["a", "b"],
+        disjoint=False,
+        groupings=[{"name": "g", "ids": [0, -1], "disjoint": True}],
+    )
+    with pytest.warns(UserWarning, match="violating disjoint=True"):
+        ann_pt_grp.append({"time": 0.0, "value": "c", "g": 0})
+    ann_pt_src = bopp.create(
+        media_id="audio:ptg",
+        payload_type="tag",
+        extent_type="time",
+        time=[0.2, 2.0, 0.0],
+        value=["d", "e", "f"],
+        groupings=[{"name": "g", "ids": [-1, 0, 0], "disjoint": True}],
+    )
+    with pytest.warns(UserWarning, match="violating disjoint=True"):
+        ann_pt_grp.extend(ann_pt_src)
+
+    # 8. Interval grouping disjoint warning with -1 ungrouped ID skipped
+    ann_int_grp = bopp.create(
+        media_id="audio:intg",
+        payload_type="tag",
+        extent_type="time_interval",
+        time=[0.0, 2.0],
+        duration=[1.0, 1.0],
+        value=["a", "b"],
+        disjoint=False,
+        groupings=[{"name": "g", "ids": [0, -1], "disjoint": True}],
+    )
+    ann_int_src = bopp.create(
+        media_id="audio:intg",
+        payload_type="tag",
+        extent_type="time_interval",
+        time=[0.2, 0.5],
+        duration=[1.0, 1.0],
+        value=["c", "d"],
+        groupings=[{"name": "g", "ids": [-1, 0], "disjoint": True}],
+    )
+    with pytest.warns(UserWarning, match="violating disjoint=True"):
+        ann_int_grp.extend(ann_int_src)
+
+    # 9. extend(canonical_df) with groupings & labels, plus inplace extend with confidence/no extent
+    ann_df_grp = bopp.create(
+        media_id="test:dfg",
+        payload_type="tag",
+        value=["a"],
+        confidence_type="likelihood",
+        confidence=[0.8],
+        groupings=[{"name": "sec", "ids": [0], "labels": {"intro": 0}}],
+    )
+    src_df_grp = bopp.create(
+        media_id="test:dfg",
+        payload_type="tag",
+        value=["b"],
+        confidence_type="likelihood",
+        confidence=[0.9],
+        groupings=[{"name": "sec", "ids": [0], "labels": {"intro": 0}}],
+    )
+    adf_grp = bopp.to_dataframe(src_df_grp, backend="polars")
+    ext_df_grp = ann_df_grp.extend(adf_grp.df, inplace=False)
+    assert ext_df_grp.payload.value == ["a", "b"]
+    assert ext_df_grp.groupings[0].ids == [0, 0]
+
+    # inplace=True on dict batch with confidence, groupings, and UNSET extent
+    ann_df_grp.extend(
+        [{"value": "c", "confidence": 0.95, "sec": "verse"}], inplace=True
+    )
+    assert ann_df_grp.payload.value == ["a", "c"]
+    assert ann_df_grp.confidence.confidence == [0.8, 0.95]
+    assert ann_df_grp.groupings[0].ids == [0, 1]
+
+    # 10. append(..., validate=True) and extend(..., validate=True) + atomic inplace validation
+    ann_chord = bopp.create(media_id="audio:c", payload_type="chord", value=["C:maj"])
+    with pytest.raises(bopp.BoppValidationError):
+        ann_chord.append({"value": "NOT_A_CHORD"}, validate=True)
+    with pytest.raises(bopp.BoppValidationError):
+        ann_chord.append({"value": "NOT_A_CHORD"}, inplace=True, validate=True)
+    assert ann_chord.payload.value == ["C:maj"]
+    with pytest.raises(bopp.BoppValidationError):
+        ann_chord.extend([{"value": "NOT_A_CHORD"}], inplace=True, validate=True)
+    assert ann_chord.payload.value == ["C:maj"]
+
+    # 11. extend(Annotation, inplace=True) atomicity when empty target fails a later mismatch check
+    obj_empty = bopp.create(
+        media_id="test:m",
+        payload_type="object",
+        value=[],
+    )
+    obj_src_bad = bopp.create(
+        media_id="test:m",
+        payload_type="object",
+        description="should_not_leak",
+        value=[{"a": 1}],
+        extent_type="time",
+        time=[0.0],
+    )
+    with pytest.raises(bopp.BoppArgumentError):
+        obj_empty.extend(obj_src_bad, inplace=True)
+    assert getattr(obj_empty.payload, "description", msgspec.UNSET) is msgspec.UNSET
+    assert obj_empty.payload.value == []
+
+    # extend(Annotation, inplace=True, validate=True) rejects invalid payload atomically
+    rel_src_valid_ext = bopp.create(
+        media_id="audio:c",
+        payload_type="chord",
+        value=["BAD_CHORD"],
+        validate=False,
+    )
+    with pytest.raises(bopp.BoppValidationError):
+        ann_chord.extend(rel_src_valid_ext, inplace=True, validate=True)
+    assert ann_chord.payload.value == ["C:maj"]
+
+
+

@@ -10,7 +10,9 @@ from msgspec import UNSET, Meta, Struct, UnsetType
 type DurationItem = Annotated[float, Meta(ge=0.0)]
 
 
-class TimeIntervalExtent(Struct, tag_field="extent_type", tag="time_interval"):
+class TimeIntervalExtent(
+    Struct, forbid_unknown_fields=True, tag_field="extent_type", tag="time_interval"
+):
     time: Annotated[
         list[float], Meta(description="Array of interval start times in seconds.")
     ]

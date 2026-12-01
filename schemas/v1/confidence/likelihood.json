@@ -17,5 +17,9 @@
       }
     }
   },
-  "required": ["confidence_type", "confidence"]
+  "required": [
+    "confidence_type",
+    "confidence"
+  ],
+  "additionalProperties": false
 }

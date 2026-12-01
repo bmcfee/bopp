@@ -69,5 +69,6 @@
     "z",
     "disjoint",
     "exhaustive"
-  ]
+  ],
+  "additionalProperties": false
 }

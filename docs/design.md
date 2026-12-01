@@ -10,12 +10,13 @@ This document provides an overview of the architecture and design of the `bopp` 
 
 Key modules and their roles:
 
-* **`bopp.models`**: Automatically generated `msgspec.Struct` classes defining models (Annotation root, Payloads, Extents, Confidences, and Metadata) compiled from JSON Schemas.
+* **`bopp.models`**: Automatically generated `msgspec.Struct` classes defining models (Annotation root, Payloads, Extents, Confidences, Groupings, and Metadata) compiled from JSON Schemas.
 * **`bopp.registries`**: Auto-generated registry files mapping string tags/identifiers to Python class types for dynamic parsing and validation.
-* **`bopp.core`**: High-level factory (`create`) and validation functions.
-* **`bopp.io`**: I/O routines for JSON, MsgPack, and CSV serialization/deserialization.
-* **`bopp.transforms`**: Functional transformations on annotations (e.g., `trim`).
-* **`bopp.util`**: Conversion utilities (DataFrame integration, header extraction).
+* **`bopp.core`**: High-level factory (`create`, `create_metadata`, `create_grouping`, `create_sandbox`), incremental authoring (`append`, `extend`), deterministic UUIDv5 IDs, and validation.
+* **`bopp.io`**: I/O routines for JSON, MsgPack, and structured CSV serialization/deserialization.
+* **`bopp.transforms`**: Functional transformations on annotations (`trim`, `filter_by`, `sort`, `shift`, `union`, `to_times`, `to_uniform_times`, `to_pixels`, and rational/float score conversions).
+* **`bopp.evaluation`**: Evaluation adapter dispatching annotations to `mir_eval` across MIR tasks.
+* **`bopp.util`**: DataFrame conversion utilities (`to_dataframe`, `from_dataframe`) and extent bounds/topology helpers (`get_extent_bounds`, `infer_extent_bounds`, `is_disjoint`, `is_exhaustive`).
 * **`bopp.extensions`**: Dynamic schema extension registry supporting lazy on-demand resolution via package entry points.
 
 ---

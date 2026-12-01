@@ -8,6 +8,8 @@ from typing import Annotated
 from msgspec import Meta, Struct
 
 
-class MoodThayerPayload(Struct, tag_field="payload_type", tag="mood_thayer"):
+class MoodThayerPayload(
+    Struct, forbid_unknown_fields=True, tag_field="payload_type", tag="mood_thayer"
+):
     valence: Annotated[list[float], Meta(description="Valence")]
     arousal: Annotated[list[float], Meta(description="Arousal")]

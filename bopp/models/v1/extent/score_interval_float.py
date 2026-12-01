@@ -10,7 +10,12 @@ from msgspec import UNSET, Meta, Struct, UnsetType
 type DurationItem = Annotated[float, Meta(ge=0.0)]
 
 
-class ScoreIntervalFloat(Struct, tag_field="extent_type", tag="score_interval_float"):
+class ScoreIntervalFloat(
+    Struct,
+    forbid_unknown_fields=True,
+    tag_field="extent_type",
+    tag="score_interval_float",
+):
     quarter: Annotated[
         list[float],
         Meta(

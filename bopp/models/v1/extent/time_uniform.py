@@ -8,7 +8,9 @@ from typing import Annotated
 from msgspec import UNSET, Meta, Struct, UnsetType
 
 
-class UniformTimeExtent(Struct, tag_field="extent_type", tag="time_uniform"):
+class UniformTimeExtent(
+    Struct, forbid_unknown_fields=True, tag_field="extent_type", tag="time_uniform"
+):
     """
     Uniformly sampled timesteps implicitly defined by scalar start_time and sampling_period without explicit columnar data.
     """

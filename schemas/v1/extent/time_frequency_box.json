@@ -73,5 +73,6 @@
     "freq_max",
     "disjoint",
     "exhaustive"
-  ]
+  ],
+  "additionalProperties": false
 }

@@ -17,5 +17,10 @@
             "description": "A object containing the settings of the device."
         }
     },
-    "required": ["metadata_type", "device", "settings"]
+    "required": [
+        "metadata_type",
+        "device",
+        "settings"
+    ],
+    "additionalProperties": false
 }

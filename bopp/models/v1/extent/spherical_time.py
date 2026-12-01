@@ -16,7 +16,9 @@ type ElevationItem = Annotated[float, Meta(ge=-90.0, le=90.0)]
 type Radiu = Annotated[float, Meta(ge=0.0)]
 
 
-class SphericalTimeExtent(Struct, tag_field="extent_type", tag="spherical_time"):
+class SphericalTimeExtent(
+    Struct, forbid_unknown_fields=True, tag_field="extent_type", tag="spherical_time"
+):
     """
     Spatiotemporal point coordinates in spherical space with timestamps.
     """

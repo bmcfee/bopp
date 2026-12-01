@@ -10,7 +10,9 @@ from msgspec import Meta, Struct
 type ConfidenceItem = Annotated[float, Meta(ge=0.0, le=1.0)]
 
 
-class LikelihoodConfidence(Struct, tag_field="confidence_type", tag="likelihood"):
+class LikelihoodConfidence(
+    Struct, forbid_unknown_fields=True, tag_field="confidence_type", tag="likelihood"
+):
     confidence: Annotated[
         list[ConfidenceItem],
         Meta(description="The likelihood (probability) of each observation"),

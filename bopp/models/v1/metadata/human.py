@@ -8,7 +8,9 @@ from typing import Annotated
 from msgspec import Meta, Struct
 
 
-class HumanAnnotationMetadata(Struct, tag_field="metadata_type", tag="human"):
+class HumanAnnotationMetadata(
+    Struct, forbid_unknown_fields=True, tag_field="metadata_type", tag="human"
+):
     """
     Metadata for annotations created by human annotators.
     """

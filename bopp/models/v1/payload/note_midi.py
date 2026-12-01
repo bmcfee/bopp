@@ -8,7 +8,9 @@ from typing import Annotated
 from msgspec import Meta, Struct
 
 
-class NoteMidiPayload(Struct, tag_field="payload_type", tag="note_midi"):
+class NoteMidiPayload(
+    Struct, forbid_unknown_fields=True, tag_field="payload_type", tag="note_midi"
+):
     value: Annotated[
         list[float], Meta(description="Note pitches in (fractional) MIDI note numbers")
     ]

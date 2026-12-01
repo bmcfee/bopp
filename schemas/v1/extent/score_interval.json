@@ -44,5 +44,6 @@
     "duration",
     "disjoint",
     "exhaustive"
-  ]
+  ],
+  "additionalProperties": false
 }

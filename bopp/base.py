@@ -52,15 +52,57 @@ class BoppBase(msgspec.Struct):
 
         extent_field = getattr(self, "extent", msgspec.UNSET)
         if extent_field is not msgspec.UNSET and extent_field is not None:
-            from .util import _get_tag, is_disjoint, is_exhaustive
+            from .util import (
+                EXTENT_AXES_METADATA,
+                _get_tag,
+                _to_coord,
+                is_disjoint,
+                is_exhaustive,
+            )
 
             tag = _get_tag(extent_field)
-            # Special check for time_uniform: disjoint must be True
-            if (
-                tag == "time_uniform"
-                and getattr(extent_field, "disjoint", None) is not True
-            ):
-                raise BoppValidationError("Uniform time extent requires disjoint=True.")
+            # Special check for time_uniform: disjoint must be True and at least one column must define N
+            if tag == "time_uniform":
+                if getattr(extent_field, "disjoint", None) is not True:
+                    raise BoppValidationError(
+                        "Uniform time extent requires disjoint=True."
+                    )
+                if not all_lengths:
+                    raise BoppValidationError(
+                        "Uniform time extent requires at least one columnar field in "
+                        "payload, confidence, or groupings to define observation count."
+                    )
+
+            if tag == "time_frequency_box":
+                f_mins = getattr(extent_field, "freq_min", [])
+                f_maxs = getattr(extent_field, "freq_max", [])
+                for idx, (f_min, f_max) in enumerate(zip(f_mins, f_maxs)):
+                    try:
+                        bad_freq = f_min > f_max
+                    except TypeError:
+                        bad_freq = False
+                    if bad_freq:
+                        raise BoppValidationError(
+                            f"time_frequency_box at index {idx} has freq_min ({f_min}) > freq_max ({f_max})."
+                        )
+
+            for spec in EXTENT_AXES_METADATA.get(tag or "", []):
+                min_val = getattr(extent_field, spec["min_attr"], msgspec.UNSET)
+                max_val = getattr(extent_field, spec["max_attr"], msgspec.UNSET)
+                if (
+                    min_val is not msgspec.UNSET
+                    and min_val is not None
+                    and max_val is not msgspec.UNSET
+                    and max_val is not None
+                ):
+                    try:
+                        bad_bounds = _to_coord(min_val) > _to_coord(max_val)
+                    except (TypeError, ValueError):
+                        bad_bounds = False
+                    if bad_bounds:
+                        raise BoppValidationError(
+                            f"Extent '{tag}' has {spec['min_attr']} ({min_val}) > {spec['max_attr']} ({max_val})."
+                        )
 
             if getattr(extent_field, "disjoint", False) is True and not is_disjoint(
                 extent_field
@@ -106,6 +148,28 @@ class BoppBase(msgspec.Struct):
                             f"Grouping '{getattr(g, 'name', '')}' is marked exhaustive=True, "
                             "but annotation has no extent."
                         )
+
+    def __len__(self) -> int:
+        """Return the number of observations in this annotation."""
+        for attr_name, label in (
+            ("payload", "Payload"),
+            ("extent", "Extent"),
+            ("confidence", "Confidence"),
+        ):
+            facet_field = getattr(self, attr_name, msgspec.UNSET)
+            if facet_field is not msgspec.UNSET and facet_field is not None:
+                lengths = self._get_all_column_lengths(facet_field, label)
+                if lengths:
+                    return lengths[0]
+
+        groupings_field = getattr(self, "groupings", msgspec.UNSET)
+        if groupings_field is not msgspec.UNSET and groupings_field is not None:
+            for g in groupings_field:
+                ids = getattr(g, "ids", None)
+                if isinstance(ids, list):
+                    return len(ids)
+
+        return 0
 
     @staticmethod
     def _get_all_column_lengths(
@@ -157,10 +221,21 @@ class BoppBase(msgspec.Struct):
             serialized representations.
         """
         bundle: dict[str, Any] = {}
+        msgpack_mime = "application/vnd.bopp+msgpack"
+        include_set = set(include) if include is not None else None
+        exclude_set = set(exclude) if exclude is not None else set()
 
-        bundle["application/vnd.bopp+msgpack"] = base64.b64encode(
-            msgspec.msgpack.encode(self)
-        ).decode("ascii")
+        if (
+            include_set is None or "text/plain" in include_set
+        ) and "text/plain" not in exclude_set:
+            bundle["text/plain"] = repr(self)
+
+        if (
+            include_set is None or msgpack_mime in include_set
+        ) and msgpack_mime not in exclude_set:
+            bundle[msgpack_mime] = base64.b64encode(msgspec.msgpack.encode(self)).decode(
+                "ascii"
+            )
 
         return bundle
 
@@ -172,6 +247,7 @@ class BoppBase(msgspec.Struct):
         groupings: dict[str, Any] | Any = None,
         update_bounds: bool = False,
         derive: bool = True,
+        validate: bool = False,
         **kwargs: Any,
     ) -> BoppBase:
         """Append a single observation to this Annotation.
@@ -198,6 +274,9 @@ class BoppBase(msgspec.Struct):
         derive : bool, default=True
             Used when inplace=False. If True, sets metadata to DerivedAnnotationMetadata;
             if False, preserves a copy of the parent metadata.
+        validate : bool, default=False
+            If True, validates the resulting annotation against all JSON schema
+            constraints before returning (atomic when ``inplace=True``).
         **kwargs : Any
             Observation fields passed as keyword arguments. Grouping layer names
             can also be passed directly as kwargs if they do not collide with facet
@@ -222,6 +301,7 @@ class BoppBase(msgspec.Struct):
             groupings=groupings,
             update_bounds=update_bounds,
             derive=derive,
+            validate=validate,
             **kwargs,
         )
 
@@ -232,6 +312,7 @@ class BoppBase(msgspec.Struct):
         inplace: bool = False,
         update_bounds: bool = False,
         derive: bool = True,
+        validate: bool = False,
     ) -> BoppBase:
         """Extend this Annotation with multiple observations.
 
@@ -248,6 +329,9 @@ class BoppBase(msgspec.Struct):
             Whether to expand explicit extent bounds to encompass new observations.
         derive : bool, default=True
             Whether to set metadata to DerivedAnnotationMetadata when inplace=False.
+        validate : bool, default=False
+            If True, validates the resulting annotation against all JSON schema
+            constraints before returning (atomic when ``inplace=True``).
 
         Returns
         -------
@@ -267,6 +351,7 @@ class BoppBase(msgspec.Struct):
             inplace=inplace,
             update_bounds=update_bounds,
             derive=derive,
+            validate=validate,
         )
 
 

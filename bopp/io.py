@@ -19,7 +19,12 @@ from .core import (
     ensure_annotation_id,
     validate_annotation_id,
 )
-from .exceptions import BoppArgumentError, BoppIOError, BoppRegistryError
+from .exceptions import (
+    BoppArgumentError,
+    BoppIOError,
+    BoppRegistryError,
+    BoppValidationError,
+)
 from .extensions import resolve_extensions
 from .registries import FACET_REGISTRY_KEYS, get_registry
 from .util import (
@@ -203,6 +208,16 @@ def _build_csv_converters(
     )
 
     for col in columns:
+        if col.startswith("group."):
+            dot_parts = col.split(".")
+            if (
+                len(dot_parts) == 3
+                and dot_parts[0] == "group"
+                and dot_parts[1].isdigit()
+                and dot_parts[2] == "ids"
+            ):
+                converters[col] = int
+                continue
         parts = col.split(":")
         if len(parts) == 3:
             facet, tag, field = parts[0], parts[1], parts[2]
@@ -405,7 +420,12 @@ def save_bopp_csv(
     df, header = ann_df.df, ann_df.header
 
     # 1. Convert the metadata dictionary to a TOML string
-    toml_bytes = msgspec.toml.encode(header)
+    try:
+        toml_bytes = msgspec.toml.encode(header)
+    except (TypeError, msgspec.EncodeError) as err:
+        raise BoppIOError(
+            f"Annotation header cannot be serialized to TOML for CSV export: {err}"
+        ) from err
     toml_text = toml_bytes.decode("utf-8")
 
     # 2. Prefix every line with a comment hash
@@ -441,7 +461,11 @@ def _save_msgspec_encoded(
     with _open_or_yield_write(target, binary=True) as f:  # type: ignore[attr-defined]
         try:
             f.write(encoded_data)
-        except TypeError:
+        except TypeError as err:
+            if codec is msgspec.msgpack:
+                raise BoppIOError(
+                    "save_bopp_msgpack requires a binary file path or BinaryIO stream, not a text stream."
+                ) from err
             # target is a TextIO stream expecting str
             f.write(encoded_data.decode("utf-8"))  # type: ignore[arg-type]
 
@@ -455,9 +479,14 @@ def _load_msgspec_encoded(
 ) -> BoppBase:
     data = _read_bytes_from_source(source)
 
-    header = codec.decode(data, type=_VersionHeader)
-    annotation_cls = get_registry(header.bopp_version)["Annotation"]
-    ann = codec.decode(data, type=annotation_cls)
+    try:
+        header = codec.decode(data, type=_VersionHeader)
+        annotation_cls = get_registry(header.bopp_version)["Annotation"]
+        ann = codec.decode(data, type=annotation_cls)
+    except msgspec.ValidationError as err:
+        raise BoppValidationError(f"Validation failed while decoding annotation: {err}") from err
+    except msgspec.DecodeError as err:
+        raise BoppIOError(f"Failed to decode BOPP data: {err}") from err
 
     if validate_id:
         validate_annotation_id(ann)
@@ -634,34 +663,55 @@ def load_bopp_csv(
     toml_lines = []
 
     with _open_or_yield_text_stream(source) as f:
+        is_seekable = callable(getattr(f, "seekable", None)) and f.seekable()
+
         # 1. Parse TOML Frontmatter
-        first_line = f.readline().strip()
+        raw_first_line = f.readline()
+        first_line = raw_first_line.strip()
 
         if first_line == "# ---":
+            closed = False
             while True:
                 line = f.readline()
-                if not line or line.strip() == "# ---":
+                if not line:
                     break
-                # Strip the comment hash and leading space
-                toml_lines.append(line.lstrip("#").lstrip(" "))
+                if line.strip() == "# ---":
+                    closed = True
+                    break
+                # Strip only the single frontmatter comment prefix
+                if line.startswith("# "):
+                    toml_lines.append(line[2:])
+                elif line.startswith("#"):
+                    toml_lines.append(line[1:])
+                else:
+                    toml_lines.append(line)
 
-            metadata = tomllib.loads("".join(toml_lines))
+            if not closed:
+                raise BoppIOError(
+                    "Unterminated TOML frontmatter block (missing closing '# ---')."
+                )
+
+            try:
+                metadata = tomllib.loads("".join(toml_lines))
+            except tomllib.TOMLDecodeError as err:
+                raise BoppIOError(f"Failed to parse TOML frontmatter: {err}") from err
+            bopp_version = metadata.get("bopp_version", get_current_schema_version())
+            header_pos = f.tell() if is_seekable else None
+            header_line = f.readline()
+            if is_seekable and header_pos is not None:
+                f.seek(header_pos)
+            else:
+                remaining = header_line + f.read()
+                f = io.StringIO(remaining)
         else:
-            # No frontmatter found, reset the file pointer if seekable
-            if hasattr(f, "seek"):
-                f.seek(0)
             metadata = {}
-
-        bopp_version = metadata.get("bopp_version", get_current_schema_version())
-        header_pos = f.tell() if hasattr(f, "seek") else None
-        header_line = f.readline()
-        # Reset position back to header row so dataframe reader reads column names
-        if hasattr(f, "seek") and header_pos is not None:
-            f.seek(header_pos)
-        else:
-            # For non-seekable streams, recombine header with remaining lines
-            remaining = header_line + f.read()
-            f = io.StringIO(remaining)
+            bopp_version = get_current_schema_version()
+            if is_seekable:
+                f.seek(0)
+                header_line = raw_first_line
+            else:
+                header_line = raw_first_line
+                f = io.StringIO(raw_first_line + f.read())
 
         # 2. Hand the open file pointer to Polars or Pandas
         df: Any
@@ -700,10 +750,10 @@ def load_bopp_csv(
 
     ann = from_dataframe(df, header=metadata)
 
-    if resolve_ext:
-        resolve_extensions(ann)
-
     if validate_id:
         validate_annotation_id(ann)
+
+    if resolve_ext:
+        resolve_extensions(ann)
 
     return ann

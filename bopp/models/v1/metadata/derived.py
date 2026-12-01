@@ -8,7 +8,9 @@ from typing import Annotated, Any
 from msgspec import UNSET, Meta, Struct, UnsetType
 
 
-class DerivedAnnotationMetadata(Struct, tag_field="metadata_type", tag="derived"):
+class DerivedAnnotationMetadata(
+    Struct, forbid_unknown_fields=True, tag_field="metadata_type", tag="derived"
+):
     """
     Metadata describing an annotation produced by transforming or aggregating parent annotation(s).
     """

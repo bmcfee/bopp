@@ -8,7 +8,9 @@ from typing import Annotated
 from msgspec import UNSET, Meta, Struct, UnsetType
 
 
-class CartesianExtent(Struct, tag_field="extent_type", tag="cartesian"):
+class CartesianExtent(
+    Struct, forbid_unknown_fields=True, tag_field="extent_type", tag="cartesian"
+):
     """
     3D spatial coordinates in Cartesian space (x, y, z).
     """

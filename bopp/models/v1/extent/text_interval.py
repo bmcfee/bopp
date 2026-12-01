@@ -13,7 +13,9 @@ type OffsetItem = Annotated[int, Meta(ge=0)]
 type LengthItem = Annotated[int, Meta(ge=0)]
 
 
-class TextInterval(Struct, tag_field="extent_type", tag="text_interval"):
+class TextInterval(
+    Struct, forbid_unknown_fields=True, tag_field="extent_type", tag="text_interval"
+):
     """
     Character span intervals (offset and length) in text.
     """

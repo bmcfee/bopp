@@ -15,7 +15,9 @@ type ValueItem = Annotated[
 ]
 
 
-class KeyModePayload(Struct, tag_field="payload_type", tag="key_mode"):
+class KeyModePayload(
+    Struct, forbid_unknown_fields=True, tag_field="payload_type", tag="key_mode"
+):
     value: Annotated[
         list[ValueItem],
         Meta(description="Key and optional mode (major/minor or Greek modes)"),

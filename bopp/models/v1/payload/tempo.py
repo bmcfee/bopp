@@ -10,7 +10,9 @@ from msgspec import Meta, Struct
 type ValueItem = Annotated[float, Meta(ge=0.0)]
 
 
-class TempoPayload(Struct, tag_field="payload_type", tag="tempo"):
+class TempoPayload(
+    Struct, forbid_unknown_fields=True, tag_field="payload_type", tag="tempo"
+):
     value: Annotated[
         list[ValueItem],
         Meta(description="Tempo measurements, in beats per minute (BPM)"),
