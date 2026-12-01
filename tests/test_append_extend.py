@@ -1713,7 +1713,7 @@ def test_append_and_extend_010_fixes():
         groupings=[{"name": "time", "ids": [0]}],
     )
     with pytest.raises(bopp.BoppArgumentError, match="Ambiguous field 'time'"):
-        ann.append({"time": 1.0, "value": "b", "time_group": 1})
+        ann.append({"time": 1.0, "value": "b"})
 
     # 2. Atomic rollback of extend(..., inplace=True) on mid-batch error
     target = bopp.create(
@@ -1912,5 +1912,47 @@ def test_append_and_extend_010_fixes():
     assert ann_df_grp.payload.value == ["a", "c"]
     assert ann_df_grp.confidence.confidence == [0.8, 0.95]
     assert ann_df_grp.groupings[0].ids == [0, 1]
+
+    # 10. append(..., validate=True) and extend(..., validate=True) + atomic inplace validation
+    ann_chord = bopp.create(media_id="audio:c", payload_type="chord", value=["C:maj"])
+    with pytest.raises(bopp.BoppValidationError):
+        ann_chord.append({"value": "NOT_A_CHORD"}, validate=True)
+    with pytest.raises(bopp.BoppValidationError):
+        ann_chord.append({"value": "NOT_A_CHORD"}, inplace=True, validate=True)
+    assert ann_chord.payload.value == ["C:maj"]
+    with pytest.raises(bopp.BoppValidationError):
+        ann_chord.extend([{"value": "NOT_A_CHORD"}], inplace=True, validate=True)
+    assert ann_chord.payload.value == ["C:maj"]
+
+    # 11. extend(Annotation, inplace=True) atomicity when empty target fails a later mismatch check
+    obj_empty = bopp.create(
+        media_id="test:m",
+        payload_type="object",
+        value=[],
+    )
+    obj_src_bad = bopp.create(
+        media_id="test:m",
+        payload_type="object",
+        description="should_not_leak",
+        value=[{"a": 1}],
+        extent_type="time",
+        time=[0.0],
+    )
+    with pytest.raises(bopp.BoppArgumentError):
+        obj_empty.extend(obj_src_bad, inplace=True)
+    assert getattr(obj_empty.payload, "description", msgspec.UNSET) is msgspec.UNSET
+    assert obj_empty.payload.value == []
+
+    # extend(Annotation, inplace=True, validate=True) rejects invalid payload atomically
+    rel_src_valid_ext = bopp.create(
+        media_id="audio:c",
+        payload_type="chord",
+        value=["BAD_CHORD"],
+        validate=False,
+    )
+    with pytest.raises(bopp.BoppValidationError):
+        ann_chord.extend(rel_src_valid_ext, inplace=True, validate=True)
+    assert ann_chord.payload.value == ["C:maj"]
+
 
 

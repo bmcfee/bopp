@@ -908,4 +908,32 @@ def test_010_strictness_and_invariants():
     assert "text/plain" not in bundle_no_text
     assert "application/vnd.bopp+msgpack" in bundle_no_text
 
+    # 11. Malformed bound / freq types with validate=False do not crash __post_init__
+    bad_bounds = create(
+        media_id="audio:bad_bounds",
+        payload_type="tag",
+        extent_type="time",
+        time=[1.0],
+        min_time="bad",
+        max_time=1.0,
+        value=["x"],
+        validate=False,
+    )
+    with pytest.raises(BoppValidationError):
+        validate(bad_bounds)
+
+    bad_freq_types = create(
+        media_id="audio:bad_tf",
+        payload_type="tag",
+        extent_type="time_frequency_box",
+        time=[0.0],
+        duration=[1.0],
+        freq_min=["bad"],
+        freq_max=[100.0],
+        value=["x"],
+        validate=False,
+    )
+    with pytest.raises(BoppValidationError):
+        validate(bad_freq_types)
+
 

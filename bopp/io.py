@@ -670,9 +670,13 @@ def load_bopp_csv(
         first_line = raw_first_line.strip()
 
         if first_line == "# ---":
+            closed = False
             while True:
                 line = f.readline()
-                if not line or line.strip() == "# ---":
+                if not line:
+                    break
+                if line.strip() == "# ---":
+                    closed = True
                     break
                 # Strip only the single frontmatter comment prefix
                 if line.startswith("# "):
@@ -682,7 +686,15 @@ def load_bopp_csv(
                 else:
                     toml_lines.append(line)
 
-            metadata = tomllib.loads("".join(toml_lines))
+            if not closed:
+                raise BoppIOError(
+                    "Unterminated TOML frontmatter block (missing closing '# ---')."
+                )
+
+            try:
+                metadata = tomllib.loads("".join(toml_lines))
+            except tomllib.TOMLDecodeError as err:
+                raise BoppIOError(f"Failed to parse TOML frontmatter: {err}") from err
             bopp_version = metadata.get("bopp_version", get_current_schema_version())
             header_pos = f.tell() if is_seekable else None
             header_line = f.readline()

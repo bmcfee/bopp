@@ -1316,8 +1316,6 @@ def _match_points_bisect(
     method: Literal["previous", "nearest"],
 ) -> list[int | None]:
     """O((N + M) log N) point-in-time matching via binary search."""
-    if not src_times:
-        return [None] * len(target_times)
     sorted_pts = sorted((float(st), i) for i, st in enumerate(src_times))
     sorted_t = [st for st, _ in sorted_pts]
     sorted_idx = [i for _, i in sorted_pts]

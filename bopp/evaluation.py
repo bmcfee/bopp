@@ -42,7 +42,9 @@ def _normalize_key_label(label: str) -> str:
         return f"{tonic} major"
     if mode in ("minor", "aeolian"):
         return f"{tonic} minor"
-    return f"{tonic} other"
+    raise BoppArgumentError(
+        f"Key evaluation only supports major/ionian, minor/aeolian, and 'N' keys; got unsupported mode '{mode}' in '{label}'."
+    )
 
 
 def _spn_to_hz(note_str: str) -> float:
@@ -234,11 +236,13 @@ def _eval_tempo(ref: BoppBase, est: BoppBase, **kwargs: Any) -> dict[str, Any]:
             if ref_conf not in (None, msgspec.UNSET)
             else None
         )
-        ref_weight = (
-            float(conf_vals[0])
-            if isinstance(conf_vals, list) and len(conf_vals) > 0
-            else 1.0
-        )
+        if isinstance(conf_vals, list) and len(conf_vals) >= 2:
+            c0 = float(conf_vals[0])
+            c1 = float(conf_vals[1])
+            total = c0 + c1
+            ref_weight = c0 / total if total > 0 else 1.0
+        else:
+            ref_weight = 1.0
     return mir_eval.tempo.evaluate(ref_tempi, ref_weight, est_tempi, **kwargs)
 
 

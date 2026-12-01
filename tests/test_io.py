@@ -1105,4 +1105,14 @@ def test_io_010_fixes(tmp_path):
     with pytest.raises(BoppValidationError, match="media_id"):
         load_bopp_csv(_SeekableFalseStream(csv_no_fm), validate_id=False)
 
+    # 8. Unterminated frontmatter & invalid TOML frontmatter raise BoppIOError
+    csv_unterminated = '# ---\n# media_id = "track:1"\npayload:tag:value\na\n'
+    with pytest.raises(BoppIOError, match="Unterminated TOML frontmatter"):
+        load_bopp_csv(io.StringIO(csv_unterminated))
+
+    csv_bad_toml = "# ---\n# not valid = = toml\n# ---\npayload:tag:value\na\n"
+    with pytest.raises(BoppIOError, match="Failed to parse TOML frontmatter"):
+        load_bopp_csv(io.StringIO(csv_bad_toml))
+
+
 

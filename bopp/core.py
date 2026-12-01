@@ -673,7 +673,7 @@ def create(
     )
 
     if validate:
-        globals()["validate"](ann, Annotation)
+        _validate_struct(ann, Annotation)
 
     if resolve_ext and payload_type == "ext":
         resolve_extensions(ann)
@@ -860,6 +860,39 @@ def _warn_extent_and_grouping_constraints(
                 )
 
 
+def _commit_inplace_from_staged(annotation: Any, staged: Any) -> None:
+    """Copy staged facet columns, scalars, bounds, and groupings back into `annotation` atomically."""
+    for facet_name in ("payload", "extent", "confidence"):
+        orig_facet = getattr(annotation, facet_name, None)
+        staged_facet = getattr(staged, facet_name, None)
+        if orig_facet not in (None, msgspec.UNSET) and staged_facet not in (
+            None,
+            msgspec.UNSET,
+        ):
+            for fname in orig_facet.__struct_fields__:
+                s_val = getattr(staged_facet, fname)
+                o_val = getattr(orig_facet, fname)
+                if isinstance(s_val, list) and isinstance(o_val, list):
+                    o_val[:] = s_val
+                elif isinstance(s_val, list):
+                    setattr(orig_facet, fname, list(s_val))
+                else:
+                    setattr(orig_facet, fname, s_val)
+
+    raw_g_orig = getattr(annotation, "groupings", None)
+    raw_g_staged = getattr(staged, "groupings", None)
+    if raw_g_orig not in (None, msgspec.UNSET) and raw_g_staged not in (
+        None,
+        msgspec.UNSET,
+    ):
+        for orig_g, staged_g in zip(raw_g_orig, raw_g_staged):
+            orig_g.ids[:] = staged_g.ids
+            orig_g.labels = staged_g.labels
+            orig_g.disjoint = staged_g.disjoint
+            orig_g.exhaustive = staged_g.exhaustive
+    annotation.id = msgspec.UNSET
+
+
 def append(
     annotation: BoppBase,
     observation: dict[str, Any] | None = None,
@@ -868,6 +901,7 @@ def append(
     groupings: dict[str, Any] | Sequence[Any] | None = None,
     update_bounds: bool = False,
     derive: bool = True,
+    validate: bool = False,
     **kwargs: Any,
 ) -> BoppBase:
     """
@@ -894,6 +928,11 @@ def append(
     derive : bool, default True
         Used when inplace=False. If True, sets metadata to DerivedAnnotationMetadata;
         if False, preserves a copy of the parent metadata.
+    validate : bool, default False
+        If True, validates the resulting annotation against all JSON schema constraints
+        before returning (staged atomically when `inplace=True`). For fast $O(1)$
+        incremental authoring, leave `validate=False` and call `bopp.validate()`
+        afterward.
     **kwargs : Any
         Observation fields passed as keyword arguments. Grouping layer names can also
         be passed directly as kwargs if they do not collide with facet column names.
@@ -908,8 +947,12 @@ def append(
     BoppArgumentError
         If required facet fields are missing, unconsumed fields are passed, or grouping
         values cannot be resolved.
+    BoppValidationError
+        If `validate=True` and schema validation fails.
     """
-    target: Any = annotation if inplace else copy.deepcopy(annotation)
+    target: Any = (
+        annotation if (inplace and not validate) else copy.deepcopy(annotation)
+    )
     ann: Any = annotation
     (
         payload_cols,
@@ -1096,7 +1139,11 @@ def append(
         g.ids.append(gid)
 
     if inplace:
-        ann.id = msgspec.UNSET
+        if validate:
+            _validate_struct(target)
+            _commit_inplace_from_staged(annotation, target)
+        else:
+            ann.id = msgspec.UNSET
         return annotation
 
     # Out-of-place derivation
@@ -1113,6 +1160,8 @@ def append(
         )
 
     target.id = msgspec.UNSET
+    if validate:
+        _validate_struct(target)
     ensure_annotation_id(target)
     return cast("BoppBase", target)
 
@@ -1124,6 +1173,7 @@ def extend(
     inplace: bool = False,
     update_bounds: bool = False,
     derive: bool = True,
+    validate: bool = False,
 ) -> BoppBase:
     """
     Extend an Annotation with multiple observations.
@@ -1145,6 +1195,10 @@ def extend(
         Whether to expand explicit extent bounds to encompass new observations.
     derive : bool, default True
         Whether to set metadata to DerivedAnnotationMetadata when inplace=False.
+    validate : bool, default False
+        If True, validates the resulting annotation against all JSON schema constraints
+        before returning. Incremental authoring leaves `validate=False` by default;
+        call `bopp.validate()` afterward to enforce schema constraints.
 
     Returns
     -------
@@ -1157,6 +1211,8 @@ def extend(
         If operands are incompatible or observation formats are invalid.
     BoppArrayError
         If columnar observation dictionaries contain mismatched lengths.
+    BoppValidationError
+        If `validate=True` and schema validation fails.
     """
     ann: Any = annotation
 
@@ -1248,7 +1304,7 @@ def extend(
                     f"Grouping name mismatch at index {idx}: '{g1[idx].name}' != '{g2[idx].name}'."
                 )
 
-        target: Any = annotation if inplace else copy.deepcopy(annotation)
+        target: Any = copy.deepcopy(annotation)
         (
             p_cols_target,
             e_cols_target,
@@ -1490,8 +1546,11 @@ def extend(
             g_target[idx].labels = m_labels
             g_target[idx].ids.extend(remap_ids)
 
+        if validate:
+            _validate_struct(target)
+
         if inplace:
-            ann.id = msgspec.UNSET
+            _commit_inplace_from_staged(annotation, target)
             return annotation
 
         new_parents, new_sandbox = _derive_parents_and_sandbox(annotation, "Extending")
@@ -1546,32 +1605,11 @@ def extend(
         for obs_item in observations:
             append(target_seq, obs_item, inplace=True, update_bounds=update_bounds)
 
+        if validate:
+            _validate_struct(target_seq)
+
         if inplace:
-            p_cols_orig, e_cols_orig, c_cols_orig, g_orig = _get_annotation_columns(
-                annotation
-            )
-            p_cols_staged, e_cols_staged, c_cols_staged, g_staged = (
-                _get_annotation_columns(target_seq)
-            )
-            for fname, orig_list in p_cols_orig.items():
-                orig_list[:] = p_cols_staged[fname]
-            for fname, orig_list in e_cols_orig.items():
-                orig_list[:] = e_cols_staged[fname]
-            for fname, orig_list in c_cols_orig.items():
-                orig_list[:] = c_cols_staged[fname]
-            for idx, orig_g in enumerate(g_orig):
-                orig_g.ids[:] = g_staged[idx].ids
-                orig_g.labels = g_staged[idx].labels
-            orig_ext = getattr(annotation, "extent", None)
-            staged_ext = getattr(target_seq, "extent", None)
-            if orig_ext not in (None, msgspec.UNSET) and staged_ext not in (
-                None,
-                msgspec.UNSET,
-            ):
-                for fname in orig_ext.__struct_fields__:
-                    if fname.startswith(("min_", "max_")):
-                        setattr(orig_ext, fname, getattr(staged_ext, fname))
-            ann.id = msgspec.UNSET
+            _commit_inplace_from_staged(annotation, target_seq)
             return annotation
         new_parents, new_sandbox = _derive_parents_and_sandbox(annotation, "Extending")
         target_seq.parents = new_parents
@@ -1593,6 +1631,32 @@ def extend(
 
 
 T = TypeVar("T")
+
+
+def _validate_struct(obj: Any, target_type: type[T] | None = None) -> bool:
+    """Validate `obj` against `target_type` (or `type(obj)` if a Struct)."""
+    if target_type is None:
+        if isinstance(obj, msgspec.Struct):
+            target_type = cast(type[T], type(obj))
+        else:
+            raise BoppArgumentError(
+                "target_type must be provided if obj is not a msgspec.Struct."
+            )
+
+    # 1. Handle Struct instances: convert to builtins to strip UNSET keys recursively
+    if isinstance(obj, msgspec.Struct):
+        obj = msgspec.to_builtins(obj)
+    # 2. Handle raw dicts: filter out top-level UNSET sentinels if manually populated
+    elif isinstance(obj, dict):
+        obj = {k: v for k, v in obj.items() if v is not msgspec.UNSET}
+
+    try:
+        msgspec.convert(obj, target_type)
+    except (msgspec.ValidationError, TypeError) as err:
+        raise BoppValidationError(
+            f"Validation failed for {target_type.__name__}: {err}"
+        ) from err
+    return True
 
 
 def validate(obj: Any, target_type: type[T] | None = None) -> bool:
@@ -1619,25 +1683,4 @@ def validate(obj: Any, target_type: type[T] | None = None) -> bool:
     BoppValidationError
         If validation fails.
     """
-    if target_type is None:
-        if isinstance(obj, msgspec.Struct):
-            target_type = cast(type[T], type(obj))
-        else:
-            raise BoppArgumentError(
-                "target_type must be provided if obj is not a msgspec.Struct."
-            )
-
-    # 1. Handle Struct instances: convert to builtins to strip UNSET keys recursively
-    if isinstance(obj, msgspec.Struct):
-        obj = msgspec.to_builtins(obj)
-    # 2. Handle raw dicts: filter out top-level UNSET sentinels if manually populated
-    elif isinstance(obj, dict):
-        obj = {k: v for k, v in obj.items() if v is not msgspec.UNSET}
-
-    try:
-        msgspec.convert(obj, target_type)
-    except (msgspec.ValidationError, TypeError) as err:
-        raise BoppValidationError(
-            f"Validation failed for {target_type.__name__}: {err}"
-        ) from err
-    return True
+    return _validate_struct(obj, target_type)

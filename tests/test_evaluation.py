@@ -1493,18 +1493,28 @@ def test_evaluate_010_fixes():
     )
     key_scores = evaluate(ref_key, est_key)
     assert np.isclose(key_scores["Weighted Score"], 1.0)
-    assert evaluate(
-        create(media_id="audio:key", payload_type="key_mode", value=["N"]),
-        create(media_id="audio:key", payload_type="key_mode", value=["N"]),
-        task="key",
-    )["Weighted Score"] == 0.0 or isinstance(
+    assert np.isclose(
+        evaluate(
+            create(media_id="audio:key", payload_type="key_mode", value=["N"]),
+            create(media_id="audio:key", payload_type="key_mode", value=["N"]),
+            task="key",
+        )["Weighted Score"],
+        1.0,
+    )
+    assert np.isclose(
+        evaluate(
+            create(media_id="audio:key", payload_type="key_mode", value=["N"]),
+            create(media_id="audio:key", payload_type="key_mode", value=["C:major"]),
+            task="key",
+        )["Weighted Score"],
+        0.0,
+    )
+    with pytest.raises(BoppArgumentError, match="unsupported mode 'dorian'"):
         evaluate(
             create(media_id="audio:key", payload_type="key_mode", value=["D♭:dorian"]),
             create(media_id="audio:key", payload_type="key_mode", value=["C#:dorian"]),
             task="key",
-        )["Weighted Score"],
-        float,
-    )
+        )
 
     # 4. Unsorted onset / beat / transcription events sorted chronologically
     ref_onset_sorted = create(
@@ -1576,9 +1586,34 @@ def test_evaluate_010_fixes():
     tempo_scores = evaluate(ref_tempo, est_tempo, task="tempo")
     assert np.isclose(tempo_scores["P-score"], 1.0)
 
-    # explicit ref_weight override & empty tempo validation
+    # explicit ref_weight override, normalized >=2 weights, single weight, zero-sum fallback, and empty validation
     tempo_override = evaluate(ref_tempo, est_tempo, task="tempo", ref_weight=0.5)
     assert "P-score" in tempo_override
+    ref_tempo_unnorm = create(
+        media_id="audio:tempo",
+        payload_type="tempo",
+        value=[120.0, 60.0],
+        confidence_type="likelihood",
+        confidence=[0.4, 0.4],
+    )
+    assert np.isclose(
+        evaluate(
+            ref_tempo_unnorm,
+            create(media_id="audio:tempo", payload_type="tempo", value=[120.0, 0.0]),
+            task="tempo",
+        )["P-score"],
+        0.5,
+    )
+    ref_tempo_zero = create(
+        media_id="audio:tempo",
+        payload_type="tempo",
+        value=[120.0, 60.0],
+        confidence_type="likelihood",
+        confidence=[0.0, 0.0],
+    )
+    assert np.isclose(
+        evaluate(ref_tempo_zero, est_tempo, task="tempo")["P-score"], 1.0
+    )
     empty_tempo = create(media_id="audio:tempo", payload_type="tempo", value=[])
     with pytest.raises(BoppArgumentError, match="non-empty tempo values"):
         evaluate(empty_tempo, est_tempo, task="tempo")
