@@ -30,6 +30,21 @@ def _normalize_chord_accidentals(label: str) -> str:
     return label.translate(_ACCIDENTAL_TRANSLATION)
 
 
+def _normalize_key_label(label: str) -> str:
+    """Normalize a BOPP key_mode string to mir_eval.key format ('C# major', 'X', etc.)."""
+    if label == "N":
+        return "X"
+    normalized = _normalize_chord_accidentals(label)
+    if ":" not in normalized:
+        return f"{normalized} major"
+    tonic, mode = normalized.split(":", 1)
+    if mode in ("major", "ionian"):
+        return f"{tonic} major"
+    if mode in ("minor", "aeolian"):
+        return f"{tonic} minor"
+    return f"{tonic} other"
+
+
 def _spn_to_hz(note_str: str) -> float:
     """Convert a Scientific Pitch Notation string (e.g. 'A4', 'C♯4') to frequency in Hz."""
     m = _SPN_RE.match(note_str)
@@ -173,28 +188,78 @@ def _extract_note_pitches_in_hz(ann: BoppBase) -> Any:
     )
 
 
+def _require_payload_tag(ann: BoppBase, expected: str, task_name: str, role: str) -> Any:
+    """Validate that an annotation's payload has the expected tag."""
+    payload = getattr(ann, "payload", None)
+    payload_tag = _get_tag(payload) if payload not in (None, msgspec.UNSET) else None
+    if payload_tag != expected:
+        raise BoppArgumentError(
+            f"{task_name} evaluation requires '{expected}' payload for {role}, found '{payload_tag}'."
+        )
+    return payload
+
+
 def _eval_onset(ref: BoppBase, est: BoppBase, **kwargs: Any) -> dict[str, Any]:
-    ref_onsets = _extract_events(ref)
-    est_onsets = _extract_events(est)
+    _require_payload_tag(ref, "marker", "Onset", "reference")
+    _require_payload_tag(est, "marker", "Onset", "estimate")
+    ref_onsets = np.sort(_extract_events(ref))
+    est_onsets = np.sort(_extract_events(est))
     return mir_eval.onset.evaluate(ref_onsets, est_onsets, **kwargs)
 
 
 def _eval_beat(ref: BoppBase, est: BoppBase, **kwargs: Any) -> dict[str, Any]:
-    ref_beats = _extract_events(ref)
-    est_beats = _extract_events(est)
+    _require_payload_tag(ref, "beat", "Beat", "reference")
+    _require_payload_tag(est, "beat", "Beat", "estimate")
+    ref_beats = np.sort(_extract_events(ref))
+    est_beats = np.sort(_extract_events(est))
     return mir_eval.beat.evaluate(ref_beats, est_beats, **kwargs)
 
 
 def _eval_tempo(ref: BoppBase, est: BoppBase, **kwargs: Any) -> dict[str, Any]:
-    ref_payload = getattr(ref, "payload", None)
-    est_payload = getattr(est, "payload", None)
+    ref_payload = _require_payload_tag(ref, "tempo", "Tempo", "reference")
+    est_payload = _require_payload_tag(est, "tempo", "Tempo", "estimate")
 
     ref_tempi = np.asarray(getattr(ref_payload, "value", []), dtype=np.float64)
     est_tempi = np.asarray(getattr(est_payload, "value", []), dtype=np.float64)
+    if len(ref_tempi) == 0 or len(est_tempi) == 0:
+        raise BoppArgumentError("Tempo evaluation requires non-empty tempo values.")
 
     # mir_eval expects (ref_tempi, ref_weight, est_tempi)
-    ref_weight = kwargs.pop("ref_weight", 1.0)
+    if "ref_weight" in kwargs:
+        ref_weight = kwargs.pop("ref_weight")
+    else:
+        ref_conf = getattr(ref, "confidence", None)
+        conf_vals = (
+            getattr(ref_conf, "confidence", None)
+            if ref_conf not in (None, msgspec.UNSET)
+            else None
+        )
+        ref_weight = (
+            float(conf_vals[0])
+            if isinstance(conf_vals, list) and len(conf_vals) > 0
+            else 1.0
+        )
     return mir_eval.tempo.evaluate(ref_tempi, ref_weight, est_tempi, **kwargs)
+
+
+def _eval_key(ref: BoppBase, est: BoppBase, **kwargs: Any) -> dict[str, Any]:
+    ref_payload = _require_payload_tag(ref, "key_mode", "Key", "reference")
+    est_payload = _require_payload_tag(est, "key_mode", "Key", "estimate")
+
+    ref_vals = list(getattr(ref_payload, "value", []))
+    est_vals = list(getattr(est_payload, "value", []))
+    if len(ref_vals) != 1:
+        raise BoppArgumentError(
+            f"Key evaluation requires a single key value for reference, found {len(ref_vals)}."
+        )
+    if len(est_vals) != 1:
+        raise BoppArgumentError(
+            f"Key evaluation requires a single key value for estimate, found {len(est_vals)}."
+        )
+
+    ref_key = _normalize_key_label(ref_vals[0])
+    est_key = _normalize_key_label(est_vals[0])
+    return mir_eval.key.evaluate(ref_key, est_key, **kwargs)
 
 
 def _validate_chord_annotation(ann: BoppBase, role: str) -> None:
@@ -418,6 +483,14 @@ def _eval_transcription(ref: BoppBase, est: BoppBase, **kwargs: Any) -> dict[str
     est_intervals = _extract_intervals(est)
     ref_pitches = _extract_note_pitches_in_hz(ref)
     est_pitches = _extract_note_pitches_in_hz(est)
+    if len(ref_intervals) > 1:
+        ref_order = np.argsort(ref_intervals[:, 0])
+        ref_intervals = ref_intervals[ref_order]
+        ref_pitches = ref_pitches[ref_order]
+    if len(est_intervals) > 1:
+        est_order = np.argsort(est_intervals[:, 0])
+        est_intervals = est_intervals[est_order]
+        est_pitches = est_pitches[est_order]
     return mir_eval.transcription.evaluate(
         ref_intervals, ref_pitches, est_intervals, est_pitches, **kwargs
     )
@@ -539,14 +612,18 @@ def _extract_melody_series(
     voiced = voiced[order]
 
     effective_voiced = voiced & (freqs > 0)
-    freqs_out = np.where(effective_voiced, freqs, 0.0)
+    if role == "estimate":
+        freqs_out = np.where(freqs > 0, freqs, 0.0)
+    else:
+        freqs_out = np.where(effective_voiced, freqs, 0.0)
     voicing_out = effective_voiced.astype(np.float64)
     return times, freqs_out, voicing_out
 
 
 def _eval_melody(ref: BoppBase, est: BoppBase, **kwargs: Any) -> dict[str, Any]:
-    ref_contour = kwargs.pop("ref_contour", kwargs.pop("contour", None))
-    est_contour = kwargs.pop("est_contour", kwargs.pop("contour", None))
+    default_contour = kwargs.pop("contour", None)
+    ref_contour = kwargs.pop("ref_contour", default_contour)
+    est_contour = kwargs.pop("est_contour", default_contour)
     ref_time, ref_freq, ref_voicing = _extract_melody_series(
         ref, "reference", contour=ref_contour
     )
@@ -653,6 +730,7 @@ TASK_DISPATCH = {
     "onset": _eval_onset,
     "beat": _eval_beat,
     "tempo": _eval_tempo,
+    "key": _eval_key,
     "chord": _eval_chord,
     "segment": _eval_segment,
     "segmentation": _eval_segment,
@@ -667,6 +745,7 @@ PAYLOAD_TASK_MAP = {
     "marker": "onset",
     "beat": "beat",
     "tempo": "tempo",
+    "key_mode": "key",
     "chord": "chord",
     "tag": "segment",
     "note_midi": "transcription",
@@ -690,7 +769,7 @@ def evaluate(
     est : BoppBase
         The estimated annotation to evaluate.
     task : str or None, optional
-        Target evaluation task (e.g. 'onset', 'beat', 'tempo', 'chord', 'segment',
+        Target evaluation task (e.g. 'onset', 'beat', 'tempo', 'key', 'chord', 'segment',
         'segmentation', 'transcription', 'hierarchy', 'melody', 'multipitch').
         If None, the task is inferred from the payload type and extent/grouping attributes of `ref`.
     **kwargs : Any

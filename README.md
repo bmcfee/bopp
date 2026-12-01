@@ -11,9 +11,25 @@
 **BOPP** (Bounded Observation Payload Protocol) is a high-performance, strongly typed annotation framework for audio and music signal processing data built on top of [`msgspec`](https://msgspec.dev/). It provides strict schema validation, fast JSON and MessagePack serialization, and seamless conversion to tabular formats.
 
 
+### Installation
+
+Install `bopp` from PyPI:
+
+```bash
+pip install bopp
+```
+
+To include optional `pandas` and `pyarrow` DataFrame support:
+
+```bash
+pip install "bopp[dataframe]"
+```
+
+Full documentation is hosted on [Read the Docs](https://bopp.readthedocs.io/), and the authoritative JSON Schemas are published at [bmcfee.github.io/bopp](https://bmcfee.github.io/bopp/).
+
 ### Design
 
-BOPP annotations conform to a flexible but well-defined JSON schema.
+BOPP annotations conform to a flexible but well-defined JSON schema. Note that Schema `1.0` defines self-contained single `Annotation` objects; corpus and annotation collection formats are outside the `1.0` schema scope.
 
 The primary contents of a BOPP annotation are the following arrays:
 - `payload` an array of observations,
@@ -116,7 +132,7 @@ The `bopp` python package provides a reference implementation of the schema and 
 Note that the schema is the authoritative source for defining a correct annotation; the python implementation is partially generated automatically from the schema by
 [`datamodel-code-generator`](https://datamodel-code-generator.koxudaxi.dev/).
 The python implementation uses `msgspec.Struct` to implement the annotation objects, though the data can be serialized in a variety of ways (see below).
-In princple, BOPP data encoded as json or msgpack should be self-parsing and directly loadable in any programming language which supports those formats.
+In principle, BOPP data encoded as json or msgpack should be self-parsing and directly loadable in any programming language which supports those formats.
 
 ## Examples
 
@@ -315,7 +331,7 @@ and the beat annotation example given above converts as
 |               3.47 |                    3 |
 |               3.98 |                    4 |
 
-Additional information in the BOPP object (`metadata`, `media_id`, etc) are attached as attributes to the dataframe.
+Additional information in the BOPP object (`metadata`, `media_id`, `groupings`, etc.) is returned separately in the `header` dictionary of `AnnotationDataFrame(df, header)` (`df, header = bopp.to_dataframe(ann)`), and can be reconstituted back into a validated struct via `bopp.from_dataframe(df, header)`.
 
 ## Serialization
 

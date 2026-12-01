@@ -5,9 +5,11 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import Meta, Struct
+from msgspec import Meta
+
+from bopp.base import BoppStruct
 
 
-class MoodThayerPayload(Struct, tag_field="payload_type", tag="mood_thayer"):
+class MoodThayerPayload(BoppStruct, tag_field="payload_type", tag="mood_thayer"):
     valence: Annotated[list[float], Meta(description="Valence")]
     arousal: Annotated[list[float], Meta(description="Arousal")]

@@ -84,8 +84,53 @@ Utilities
     :toctree: generated/
     :nosignatures:
 
+    AnnotationDataFrame
     to_dataframe
     from_dataframe
+    get_extent_bounds
+    infer_extent_bounds
+    is_disjoint
+    is_exhaustive
+
+Extensions
+----------
+
+.. automodule:: bopp.extensions
+    :no-members:
+.. currentmodule:: bopp.extensions
+.. autosummary::
+    :toctree: generated/
+    :nosignatures:
+
+    ExtensionRegistry
+    get_extensions
+    reset_extensions
+    resolve_extensions
+    update_extensions
+
+Versioning & Base Classes
+-------------------------
+
+.. automodule:: bopp._version
+    :no-members:
+.. currentmodule:: bopp._version
+.. autosummary::
+    :toctree: generated/
+    :nosignatures:
+
+    get_current_schema_version
+    get_registry_version
+
+.. automodule:: bopp.base
+    :no-members:
+.. currentmodule:: bopp.base
+.. autosummary::
+    :toctree: generated/
+    :nosignatures:
+
+    BoppStruct
+    BoppBase
+    GroupingBase
 
 Exceptions
 ----------

@@ -22,5 +22,6 @@
     "payload_type",
     "ext_schema",
     "value"
-  ]
+  ],
+  "additionalProperties": false
 }

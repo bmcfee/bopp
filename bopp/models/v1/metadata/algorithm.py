@@ -5,10 +5,14 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from msgspec import Meta, Struct
+from msgspec import Meta
+
+from bopp.base import BoppStruct
 
 
-class AlgorithmAnnotationMetadata(Struct, tag_field="metadata_type", tag="algorithm"):
+class AlgorithmAnnotationMetadata(
+    BoppStruct, tag_field="metadata_type", tag="algorithm"
+):
     """
     Metadata for annotations created by algorithms or models.
     """

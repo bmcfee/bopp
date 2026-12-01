@@ -5,10 +5,12 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import Meta, Struct
+from msgspec import Meta
+
+from bopp.base import BoppStruct
 
 
-class AnnotationMetadataOther(Struct, tag_field="metadata_type", tag="other"):
+class AnnotationMetadataOther(BoppStruct, tag_field="metadata_type", tag="other"):
     """
     Metadata for annotations from unknown sources
     """

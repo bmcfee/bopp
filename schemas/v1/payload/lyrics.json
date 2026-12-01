@@ -24,5 +24,6 @@
     "payload_type",
     "value",
     "language"
-  ]
+  ],
+  "additionalProperties": false
 }

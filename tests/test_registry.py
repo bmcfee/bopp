@@ -18,6 +18,7 @@ _spec = importlib.util.spec_from_file_location(
     "generate_registry",
     Path(__file__).resolve().parents[1] / "scripts" / "generate_registry.py",
 )
+assert _spec is not None and _spec.loader is not None
 generate_registry = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(generate_registry)
 

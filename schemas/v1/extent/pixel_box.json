@@ -70,5 +70,6 @@
     "height",
     "disjoint",
     "exhaustive"
-  ]
+  ],
+  "additionalProperties": false
 }

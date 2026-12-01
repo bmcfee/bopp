@@ -5,12 +5,14 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import Meta, Struct
+from msgspec import Meta
+
+from bopp.base import BoppStruct
 
 type ValueItem = Annotated[str, Meta(pattern="^[A-G]([b♭]*|𝄫|[#♯]*|𝄪|♮)-?[0-9]+$")]
 
 
-class NotePayload(Struct, tag_field="payload_type", tag="note"):
+class NotePayload(BoppStruct, tag_field="payload_type", tag="note"):
     value: Annotated[
         list[ValueItem],
         Meta(

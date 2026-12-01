@@ -5,10 +5,12 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from msgspec import UNSET, Meta, Struct, UnsetType
+from msgspec import UNSET, Meta, UnsetType
+
+from bopp.base import BoppStruct
 
 
-class ObjectPayload(Struct, tag_field="payload_type", tag="object"):
+class ObjectPayload(BoppStruct, tag_field="payload_type", tag="object"):
     value: Annotated[
         list[dict[str, Any]],
         Meta(description="Annotations consisting of structured object data"),

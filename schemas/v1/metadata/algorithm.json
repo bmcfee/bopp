@@ -21,5 +21,11 @@
             "description": "A object containing the parameters used by the algorithm."
         }
     },
-    "required": ["metadata_type", "algorithm_id", "version", "parameters"]
+    "required": [
+        "metadata_type",
+        "algorithm_id",
+        "version",
+        "parameters"
+    ],
+    "additionalProperties": false
 }

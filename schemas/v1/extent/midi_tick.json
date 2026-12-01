@@ -36,5 +36,6 @@
     "tick",
     "disjoint",
     "exhaustive"
-  ]
+  ],
+  "additionalProperties": false
 }

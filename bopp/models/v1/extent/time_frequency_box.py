@@ -5,7 +5,9 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import UNSET, Meta, Struct, UnsetType
+from msgspec import UNSET, Meta, UnsetType
+
+from bopp.base import BoppStruct
 
 type DurationItem = Annotated[float, Meta(ge=0.0)]
 
@@ -16,7 +18,9 @@ type FreqMinItem = Annotated[float, Meta(ge=0.0)]
 type FreqMaxItem = Annotated[float, Meta(ge=0.0)]
 
 
-class TimeFrequencyBoxExtent(Struct, tag_field="extent_type", tag="time_frequency_box"):
+class TimeFrequencyBoxExtent(
+    BoppStruct, tag_field="extent_type", tag="time_frequency_box"
+):
     time: Annotated[list[float], Meta(description="Array of start times in seconds.")]
     duration: Annotated[
         list[DurationItem], Meta(description="Array of box durations in seconds.")

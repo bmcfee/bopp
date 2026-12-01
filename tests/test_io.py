@@ -149,7 +149,7 @@ def test_csv_stream_and_string_io():
 
 def test_load_bopp_json_missing_id(tmp_path):
     # Valid JSON without an 'id' field
-    json_data = '{"bopp_version": "1.0", "media_id": "track:123", "payload": {"payload_type": "beat", "time": [0.1], "value": [1]}}'
+    json_data = '{"bopp_version": "1.0", "media_id": "track:123", "payload": {"payload_type": "beat", "value": [1]}}'
     file_path = tmp_path / "missing_id.json"
     file_path.write_text(json_data, encoding="utf-8")
 
@@ -160,7 +160,7 @@ def test_load_bopp_json_missing_id(tmp_path):
 def test_load_bopp_json_mismatched_id_error(tmp_path):
     # Valid UUID string format to pass msgspec schema validation, but computed ID mismatch
     invalid_uuid = "00000000-0000-5000-8000-000000000000"
-    json_data = f'{{"bopp_version": "1.0", "media_id": "track:123", "id": "{invalid_uuid}", "payload": {{"payload_type": "beat", "time": [0.1], "value": [1]}}}}'
+    json_data = f'{{"bopp_version": "1.0", "media_id": "track:123", "id": "{invalid_uuid}", "payload": {{"payload_type": "beat", "value": [1]}}}}'
     file_path = tmp_path / "mismatched_id.json"
     file_path.write_text(json_data, encoding="utf-8")
 
@@ -170,7 +170,7 @@ def test_load_bopp_json_mismatched_id_error(tmp_path):
 
 def test_load_bopp_json_invalid_schema(tmp_path):
     # Valid JSON but invalid structure (missing required 'media_id')
-    invalid_json_data = '{"bopp_version": "1.0", "payload": {"payload_type": "beat", "time": [0.1], "value": [1]}}'
+    invalid_json_data = '{"bopp_version": "1.0", "payload": {"payload_type": "beat", "value": [1]}}'
     file_path = tmp_path / "invalid.json"
     file_path.write_text(invalid_json_data, encoding="utf-8")
 
@@ -765,7 +765,7 @@ def test_read_bytes_from_source_invalid():
 
 
 def test_read_bytes_from_source_buffer_types():
-    data = b'{"bopp_version": "1.0", "media_id": "track:buf_test", "payload": {"payload_type": "beat", "time": [0.1], "value": [1]}}'
+    data = b'{"bopp_version": "1.0", "media_id": "track:buf_test", "payload": {"payload_type": "beat", "value": [1]}}'
 
     # bytearray
     loaded_bytearray = load_bopp_json(bytearray(data), validate_id=False)
@@ -999,3 +999,88 @@ def test_csv_roundtrip_chord_unicode_accidentals(tmp_path):
         loaded = load_bopp_csv(file_path, backend=backend)
         assert loaded.media_id == ann.media_id
         assert loaded.payload.value == ["C♯:maj", "D♭:min7"]
+
+
+def test_io_010_fixes(tmp_path):
+    # 1. Stream with seek() attribute where seekable() returns False (with and without frontmatter)
+    class _SeekableFalseStream(io.StringIO):
+        def seekable(self) -> bool:
+            return False
+
+        def seek(self, *args, **kwargs):
+            raise OSError("not seekable")
+
+    csv_fm = (
+        "# ---\n"
+        '# bopp_version = "1.0"\n'
+        '# media_id = "track:seek_false"\n'
+        "# ---\n"
+        "payload:tag:value,extent:time:time\n"
+        "a,0.1\n"
+    )
+    loaded_fm = load_bopp_csv(_SeekableFalseStream(csv_fm), validate_id=False)
+    assert loaded_fm.media_id == "track:seek_false"
+    assert loaded_fm.payload.value == ["a"]
+
+    # 2. Multiline TOML string with '# ' prefix and leading spaces round-trips cleanly
+    ann_toml = create(
+        media_id="track:toml",
+        payload_type="tag",
+        extent_type="time",
+        time=[0.0],
+        value=["x"],
+        sandbox={"note": "line1\n#   indented comment-like line\n  leading spaces"},
+    )
+    toml_csv_path = tmp_path / "toml_roundtrip.csv"
+    save_bopp_csv(ann_toml, toml_csv_path)
+    loaded_toml = load_bopp_csv(toml_csv_path)
+    assert loaded_toml.sandbox == ann_toml.sandbox
+
+    # 3. None in sandbox cannot be encoded to TOML -> raises BoppIOError
+    ann_none_sandbox = create(
+        media_id="track:none_sb",
+        payload_type="tag",
+        value=["x"],
+        sandbox={"bad": None},
+    )
+    with pytest.raises(
+        BoppIOError, match="Annotation header cannot be serialized to TOML"
+    ):
+        save_bopp_csv(ann_none_sandbox, tmp_path / "fail.csv")
+
+    # 4. TextIO passed to save_bopp_msgpack -> BoppIOError
+    with pytest.raises(BoppIOError, match="binary"):
+        save_bopp_msgpack(ann_toml, io.StringIO())  # type: ignore[arg-type]
+
+    # 5. Corrupt JSON / MsgPack -> BoppIOError; valid decoding with invalid schema -> BoppValidationError
+    bad_json_path = tmp_path / "corrupt.json"
+    bad_json_path.write_text("{corrupt", encoding="utf-8")
+    with pytest.raises(BoppIOError):
+        load_bopp_json(bad_json_path)
+
+    bad_msgpack_path = tmp_path / "corrupt.msgpack"
+    bad_msgpack_path.write_bytes(b"\xc1")  # reserved/invalid msgpack byte
+    with pytest.raises(BoppIOError):
+        load_bopp_msgpack(bad_msgpack_path)
+
+    schema_bad_msgpack = tmp_path / "schema_bad.msgpack"
+    schema_bad_msgpack.write_bytes(
+        msgspec.msgpack.encode({"bopp_version": "1.0", "media_id": "invalid_bare"})
+    )
+    with pytest.raises(BoppValidationError):
+        load_bopp_msgpack(schema_bad_msgpack)
+
+    # 6. Pandas CSV roundtrip with group.0.ids
+    ann_grp = create(
+        media_id="track:pandas_grp",
+        payload_type="tag",
+        extent_type="time",
+        time=[0.0, 1.0],
+        value=["a", "b"],
+        groupings=[{"name": "sec", "ids": [0, 1]}],
+    )
+    grp_csv = tmp_path / "grp_pandas.csv"
+    save_bopp_csv(ann_grp, grp_csv, backend="pandas")
+    loaded_grp = load_bopp_csv(grp_csv, backend="pandas")
+    assert loaded_grp.groupings[0].ids == [0, 1]
+

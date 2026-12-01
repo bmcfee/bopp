@@ -37,6 +37,14 @@ from .exceptions import (
     BoppValidationError,
 )
 from .extensions import resolve_extensions
+from .io import (
+    load_bopp_csv,
+    load_bopp_json,
+    load_bopp_msgpack,
+    save_bopp_csv,
+    save_bopp_json,
+    save_bopp_msgpack,
+)
 from .registries import (
     get_annotation_class,
     get_confidence_class,
@@ -61,14 +69,18 @@ from .transforms import (
     union,
 )
 from .util import (
+    AnnotationDataFrame,
+    from_dataframe,
     get_extent_bounds,
     infer_extent_bounds,
     is_disjoint,
     is_exhaustive,
+    to_dataframe,
 )
 
 __all__ = [
     "DEFAULT_SCHEMA_VERSION",
+    "AnnotationDataFrame",
     "BoppArgumentError",
     "BoppArrayError",
     "BoppError",
@@ -88,6 +100,7 @@ __all__ = [
     "extend",
     "extensions",
     "filter_by",
+    "from_dataframe",
     "get_annotation_class",
     "get_confidence_class",
     "get_current_schema_version",
@@ -102,11 +115,18 @@ __all__ = [
     "io",
     "is_disjoint",
     "is_exhaustive",
+    "load_bopp_csv",
+    "load_bopp_json",
+    "load_bopp_msgpack",
     "models",
     "registries",
     "resolve_extensions",
+    "save_bopp_csv",
+    "save_bopp_json",
+    "save_bopp_msgpack",
     "shift",
     "sort",
+    "to_dataframe",
     "to_pixels",
     "to_score_interval",
     "to_score_interval_float",

@@ -11,6 +11,13 @@ from ...base import BoppBase
 from . import confidences, extents, grouping, payloads
 from . import metadata as metadata_1
 
+type Parent = Annotated[
+    str,
+    Meta(
+        pattern="^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-5[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
+    ),
+]
+
 
 class Annotation(BoppBase):
     media_id: Annotated[str, Meta(pattern="^[a-zA-Z0-9]+:.*$")]
@@ -37,7 +44,7 @@ class Annotation(BoppBase):
     ) = UNSET
     parents: (
         Annotated[
-            list[str],
+            list[Parent],
             Meta(
                 description="List of parent annotation IDs from which this annotation was derived"
             ),

@@ -14,5 +14,6 @@
   "required": [
     "payload_type",
     "description"
-  ]
+  ],
+  "additionalProperties": false
 }

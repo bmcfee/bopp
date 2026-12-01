@@ -30,16 +30,17 @@ def translate_jams_to_bopp(jams_path: str | Path, bopp_path: str | Path):
             "payload_type": {
                 "const": namespace_key
             },
-            "values": {
-                "type": "array",
+            "value": {
+                "$ref": "../core.json#/$defs/Array",
                 "description": description,
                 "items": jams_value_constraints
             }
         },
         "required": [
-            "payload_type", 
-            "values"
-        ]
+            "payload_type",
+            "value"
+        ],
+        "additionalProperties": False,
     }
     
     # 5. Write the generated schema to disk

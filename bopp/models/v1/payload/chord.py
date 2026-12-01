@@ -5,7 +5,9 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import Meta, Struct
+from msgspec import Meta
+
+from bopp.base import BoppStruct
 
 type ValueItem = Annotated[
     str,
@@ -15,7 +17,7 @@ type ValueItem = Annotated[
 ]
 
 
-class ChordPayload(Struct, tag_field="payload_type", tag="chord"):
+class ChordPayload(BoppStruct, tag_field="payload_type", tag="chord"):
     value: Annotated[
         list[ValueItem],
         Meta(description="A musical chord string in extended Harte notation."),

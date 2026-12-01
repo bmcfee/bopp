@@ -15,7 +15,8 @@
       "type": "array",
       "items": {
         "type": "string",
-        "format": "uuid"
+        "format": "uuid",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-5[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
       }
     },
     "media_id": {
@@ -28,20 +29,20 @@
       "description": "The Semantic Version of the BOPP schema (e.g., 1.0)"
     },
     "metadata": {
-        "description": "The metadata describing the annotation",
-        "$ref": "metadata.json"
+      "description": "The metadata describing the annotation",
+      "$ref": "metadata.json"
     },
-    "extent": { 
+    "extent": {
       "description": "The parallel array of time/space boundaries (e.g., time_interval, point)",
-      "$ref": "extents.json" 
+      "$ref": "extents.json"
     },
-    "payload": { 
+    "payload": {
       "description": "The parallel array of values (e.g., beat, chord)",
-      "$ref": "payloads.json" 
+      "$ref": "payloads.json"
     },
-    "confidence": { 
+    "confidence": {
       "description": "Optional parallel array of likelihoods or votes",
-      "$ref": "confidences.json" 
+      "$ref": "confidences.json"
     },
     "sandbox": {
       "description": "Unstructured storage area for arbitrary user-defined data",
@@ -55,5 +56,10 @@
       }
     }
   },
-  "required": ["media_id", "payload", "bopp_version"]
+  "required": [
+    "media_id",
+    "payload",
+    "bopp_version"
+  ],
+  "additionalProperties": false
 }

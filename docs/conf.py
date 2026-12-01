@@ -6,12 +6,16 @@
 import shutil
 from pathlib import Path
 
+from bopp._version import __version__
+
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
 project = 'bopp'
 copyright = '2026, Brian McFee'
 author = 'Brian McFee'
+version = __version__
+release = __version__
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
@@ -27,6 +31,7 @@ extensions = [
 ]
 
 myst_enable_extensions = ["colon_fence", "attrs_inline", "linkify", "tasklist"]
+numpydoc_class_members_toctree = False
 
 templates_path = ['templates']
 exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store', 'templates/bopp-extension-template', 'benchmarks']

@@ -25,5 +25,9 @@
             "description": "Optional human-readable description or rationale for the derivation."
         }
     },
-    "required": ["metadata_type", "transform"]
+    "required": [
+        "metadata_type",
+        "transform"
+    ],
+    "additionalProperties": false
 }

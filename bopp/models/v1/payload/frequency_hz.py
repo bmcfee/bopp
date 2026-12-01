@@ -5,12 +5,14 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import UNSET, Meta, Struct, UnsetType
+from msgspec import UNSET, Meta, UnsetType
+
+from bopp.base import BoppStruct
 
 type ValueItem = Annotated[float, Meta(ge=0.0)]
 
 
-class FrequencyHzPayload(Struct, tag_field="payload_type", tag="frequency_hz"):
+class FrequencyHzPayload(BoppStruct, tag_field="payload_type", tag="frequency_hz"):
     value: Annotated[list[ValueItem], Meta(description="Frequencies in Hz")]
     voiced: (
         Annotated[

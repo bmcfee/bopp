@@ -26,5 +26,6 @@
     "payload_type",
     "valence",
     "arousal"
-  ]
+  ],
+  "additionalProperties": false
 }

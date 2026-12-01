@@ -5,7 +5,9 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import UNSET, Meta, Struct, UnsetType
+from msgspec import UNSET, Meta, UnsetType
+
+from bopp.base import BoppStruct
 
 type DurationItem = Annotated[float, Meta(ge=0.0)]
 
@@ -20,7 +22,7 @@ type Radiu = Annotated[float, Meta(ge=0.0)]
 
 
 class SphericalTimeIntervalExtent(
-    Struct, tag_field="extent_type", tag="spherical_time_interval"
+    BoppStruct, tag_field="extent_type", tag="spherical_time_interval"
 ):
     """
     Spatiotemporal interval coordinates in spherical space with start times and durations.

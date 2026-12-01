@@ -5,7 +5,9 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import UNSET, Meta, Struct, UnsetType
+from msgspec import UNSET, Meta, UnsetType
+
+from bopp.base import BoppStruct
 
 type OffsetItem = Annotated[int, Meta(ge=0)]
 
@@ -13,7 +15,7 @@ type OffsetItem = Annotated[int, Meta(ge=0)]
 type LengthItem = Annotated[int, Meta(ge=0)]
 
 
-class TextInterval(Struct, tag_field="extent_type", tag="text_interval"):
+class TextInterval(BoppStruct, tag_field="extent_type", tag="text_interval"):
     """
     Character span intervals (offset and length) in text.
     """

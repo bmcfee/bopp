@@ -5,12 +5,16 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import UNSET, Meta, Struct, UnsetType
+from msgspec import UNSET, Meta, UnsetType
+
+from bopp.base import BoppStruct
 
 type DurationItem = Annotated[float, Meta(ge=0.0)]
 
 
-class ScoreIntervalFloat(Struct, tag_field="extent_type", tag="score_interval_float"):
+class ScoreIntervalFloat(
+    BoppStruct, tag_field="extent_type", tag="score_interval_float"
+):
     quarter: Annotated[
         list[float],
         Meta(

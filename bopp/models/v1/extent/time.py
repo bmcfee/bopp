@@ -5,10 +5,12 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import UNSET, Meta, Struct, UnsetType
+from msgspec import UNSET, Meta, UnsetType
+
+from bopp.base import BoppStruct
 
 
-class Time(Struct, tag_field="extent_type", tag="time"):
+class Time(BoppStruct, tag_field="extent_type", tag="time"):
     time: Annotated[list[float], Meta(description="An array of time values.")]
     disjoint: Annotated[
         bool, Meta(description="Indicates whether all time values are unique.")

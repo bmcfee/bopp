@@ -5,10 +5,12 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from msgspec import UNSET, Meta, Struct, UnsetType
+from msgspec import UNSET, Meta, UnsetType
+
+from bopp.base import BoppStruct
 
 
-class DerivedAnnotationMetadata(Struct, tag_field="metadata_type", tag="derived"):
+class DerivedAnnotationMetadata(BoppStruct, tag_field="metadata_type", tag="derived"):
     """
     Metadata describing an annotation produced by transforming or aggregating parent annotation(s).
     """

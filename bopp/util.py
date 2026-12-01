@@ -465,10 +465,11 @@ def to_dataframe(
     --------
     Direct unpacking into dataframe and header objects:
 
-    >>> from bopp.models.v1.annotation import Annotation
-    >>> ann = Annotation(
+    >>> import bopp
+    >>> ann = bopp.create(
     ...     media_id="audio:123",
-    ...     payload={"payload_type": "beat", "value": [1.0, 2.0]}
+    ...     payload_type="beat",
+    ...     value=[1, 2],
     ... )
     >>> df, header = to_dataframe(ann, backend="pandas")
     >>> header["media_id"]
@@ -628,13 +629,15 @@ def from_dataframe(
     --------
     Passing an AnnotationDataFrame namedtuple or 2-tuple directly:
 
+    >>> import bopp
+    >>> ann = bopp.create(media_id="audio:123", payload_type="beat", value=[1, 2])
     >>> ann_df = to_dataframe(ann)
-    >>> ann = from_dataframe(ann_df)
+    >>> ann2 = from_dataframe(ann_df)
 
     Unpacking and passing as separate arguments:
 
     >>> df, header = to_dataframe(ann)
-    >>> ann = from_dataframe(df, header)
+    >>> ann3 = from_dataframe(df, header)
     """
     if header is None:
         if isinstance(df_or_tuple, tuple) and len(df_or_tuple) == 2:

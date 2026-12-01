@@ -5,10 +5,12 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import UNSET, Meta, Struct, UnsetType
+from msgspec import UNSET, Meta, UnsetType
+
+from bopp.base import BoppStruct
 
 
-class CartesianExtent(Struct, tag_field="extent_type", tag="cartesian"):
+class CartesianExtent(BoppStruct, tag_field="extent_type", tag="cartesian"):
     """
     3D spatial coordinates in Cartesian space (x, y, z).
     """

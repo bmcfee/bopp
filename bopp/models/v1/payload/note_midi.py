@@ -5,10 +5,12 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import Meta, Struct
+from msgspec import Meta
+
+from bopp.base import BoppStruct
 
 
-class NoteMidiPayload(Struct, tag_field="payload_type", tag="note_midi"):
+class NoteMidiPayload(BoppStruct, tag_field="payload_type", tag="note_midi"):
     value: Annotated[
         list[float], Meta(description="Note pitches in (fractional) MIDI note numbers")
     ]

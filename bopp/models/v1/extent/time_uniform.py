@@ -5,10 +5,12 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import UNSET, Meta, Struct, UnsetType
+from msgspec import UNSET, Meta, UnsetType
+
+from bopp.base import BoppStruct
 
 
-class UniformTimeExtent(Struct, tag_field="extent_type", tag="time_uniform"):
+class UniformTimeExtent(BoppStruct, tag_field="extent_type", tag="time_uniform"):
     """
     Uniformly sampled timesteps implicitly defined by scalar start_time and sampling_period without explicit columnar data.
     """

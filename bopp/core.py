@@ -25,12 +25,16 @@ from .registries import (
 from .util import (
     EXTENT_AXES_METADATA,
     FRACTION_EXTENT_TAGS,
+    AnnotationDataFrame,
     _column_item_type,
     _derive_parents_and_sandbox,
     _get_facet_list_fields,
     _get_tag,
     _to_coord,
+    from_dataframe,
     infer_extent_bounds,
+    is_disjoint,
+    is_exhaustive,
 )
 
 if TYPE_CHECKING:
@@ -210,10 +214,16 @@ def create_metadata(
 
     cls = get_metadata_class(metadata_type, version=bopp_version)
     try:
-        return cls(**kwargs)
+        obj = cls(**kwargs)
     except TypeError as err:
         raise BoppArgumentError(
             f"Failed to instantiate metadata '{metadata_type}': {err}"
+        ) from err
+    try:
+        return msgspec.convert(msgspec.to_builtins(obj), cls)
+    except (msgspec.ValidationError, TypeError) as err:
+        raise BoppValidationError(
+            f"Validation failed for metadata '{metadata_type}': {err}"
         ) from err
 
 
@@ -395,6 +405,7 @@ def create(
     empty: bool = False,
     generate_id: bool = True,
     resolve_ext: bool = True,
+    validate: bool = True,
     **kwargs: Any,
 ) -> Any:
     """
@@ -433,6 +444,9 @@ def create(
         If True, computes and assigns deterministic UUIDv5 `id` to the annotation.
     resolve_ext : bool, default True
         If True and payload_type is 'ext', resolves and validates the extension payload values.
+    validate : bool, default True
+        If True, validates the created annotation against all JSON schema constraints
+        (patterns, bounds, and types) before returning.
     **kwargs : Any
         Keyword arguments matching fields for the payload, extent, confidence,
         or metadata structures.
@@ -450,6 +464,8 @@ def create(
     BoppArgumentError
         If unused keyword arguments remain, conflicting parameters are passed, or
         required fields are missing.
+    BoppValidationError
+        If `validate=True` and schema validation fails.
     """
     if bopp_version is None:
         bopp_version = get_current_schema_version()
@@ -479,21 +495,76 @@ def create(
     except KeyError as e:
         raise BoppRegistryError(f"Unrecognized payload type: {e}") from e
 
-    payload_args = _extract_kwargs(payload_cls, kwargs)
-    if empty:
-        for f in msgspec.structs.fields(payload_cls):
-            if f.name not in payload_args and _column_item_type(f.type) is not None:
-                payload_args[f.name] = []
-    payload_obj = payload_cls(**payload_args)
-
-    # Extract kwargs by mutating the dictionary
-    extent_obj = msgspec.UNSET
+    extent_cls = None
     if extent_type is not None:
         try:
             extent_cls = EXTENT_TYPE_REGISTRY[extent_type]
         except KeyError as e:
             raise BoppRegistryError(f"Unrecognized extent type: {e}") from e
 
+    confidence_cls = None
+    if confidence_type is not None:
+        try:
+            confidence_cls = CONFIDENCE_TYPE_REGISTRY[confidence_type]
+        except KeyError as e:
+            raise BoppRegistryError(f"Unrecognized confidence type: {e}") from e
+
+    metadata_cls = None
+    if metadata_type is not None:
+        try:
+            metadata_cls = METADATA_TYPE_REGISTRY[metadata_type]
+        except KeyError as e:
+            raise BoppRegistryError(f"Unrecognized metadata type: {e}") from e
+    elif isinstance(metadata, dict):
+        meta_tag = metadata.get("metadata_type")
+        if meta_tag is not None and meta_tag in METADATA_TYPE_REGISTRY:
+            metadata_cls = METADATA_TYPE_REGISTRY[meta_tag]
+
+    # Detect cross-facet keyword collisions before consuming kwargs
+    active_facets: list[tuple[str, type[msgspec.Struct]]] = [("payload", payload_cls)]
+    if extent_cls is not None:
+        active_facets.append(("extent", extent_cls))
+    if confidence_cls is not None:
+        active_facets.append(("confidence", confidence_cls))
+    if metadata_cls is not None and (
+        metadata is msgspec.UNSET or metadata is None or isinstance(metadata, dict)
+    ):
+        active_facets.append(("metadata", metadata_cls))
+
+    field_owners: dict[str, list[str]] = {}
+    for facet_label, cls in active_facets:
+        for fname in cls.__struct_fields__:
+            field_owners.setdefault(fname, []).append(facet_label)
+
+    ambiguous = {
+        k: owners
+        for k, owners in field_owners.items()
+        if len(owners) > 1 and k in kwargs
+    }
+    if ambiguous:
+        details = "; ".join(
+            f"'{k}' belongs to {owners}" for k, owners in sorted(ambiguous.items())
+        )
+        raise BoppArgumentError(
+            f"Ambiguous keyword argument(s) shared across multiple facets ({details}). "
+            "Pass facet structs or dicts explicitly (e.g. metadata=bopp.create_metadata(...)) to disambiguate."
+        )
+
+    payload_args = _extract_kwargs(payload_cls, kwargs)
+    if empty:
+        for f in msgspec.structs.fields(payload_cls):
+            if f.name not in payload_args and _column_item_type(f.type) is not None:
+                payload_args[f.name] = []
+    try:
+        payload_obj = payload_cls(**payload_args)
+    except TypeError as err:
+        raise BoppArgumentError(
+            f"Failed to instantiate payload '{payload_type}': {err}"
+        ) from err
+
+    # Extract kwargs by mutating the dictionary
+    extent_obj = msgspec.UNSET
+    if extent_cls is not None:
         extent_args = _extract_kwargs(extent_cls, kwargs)
         extent_args.setdefault("disjoint", extent_type == "time_uniform")
         extent_args.setdefault("exhaustive", False)
@@ -501,15 +572,15 @@ def create(
             for f in msgspec.structs.fields(extent_cls):
                 if f.name not in extent_args and _column_item_type(f.type) is not None:
                     extent_args[f.name] = []
-        extent_obj = extent_cls(**extent_args)
+        try:
+            extent_obj = extent_cls(**extent_args)
+        except TypeError as err:
+            raise BoppArgumentError(
+                f"Failed to instantiate extent '{extent_type}': {err}"
+            ) from err
 
     confidence_obj = msgspec.UNSET
-    if confidence_type:
-        try:
-            confidence_cls = CONFIDENCE_TYPE_REGISTRY[confidence_type]
-        except KeyError as e:
-            raise BoppRegistryError(f"Unrecognized confidence type: {e}") from e
-
+    if confidence_cls is not None:
         confidence_args = _extract_kwargs(confidence_cls, kwargs)
         if empty:
             for f in msgspec.structs.fields(confidence_cls):
@@ -518,15 +589,16 @@ def create(
                     and _column_item_type(f.type) is not None
                 ):
                     confidence_args[f.name] = []
-        confidence_obj = confidence_cls(**confidence_args)
+        try:
+            confidence_obj = confidence_cls(**confidence_args)
+        except TypeError as err:
+            raise BoppArgumentError(
+                f"Failed to instantiate confidence '{confidence_type}': {err}"
+            ) from err
 
     metadata_obj = metadata
     if metadata_type is not None:
-        try:
-            metadata_cls = METADATA_TYPE_REGISTRY[metadata_type]
-        except KeyError as e:
-            raise BoppRegistryError(f"Unrecognized metadata type: {e}") from e
-
+        assert metadata_cls is not None
         if metadata is not msgspec.UNSET and metadata is not None:
             if isinstance(metadata, dict):
                 meta_dict = dict(metadata)
@@ -549,11 +621,14 @@ def create(
                 )
         else:
             metadata_args = _extract_kwargs(metadata_cls, kwargs)
-            metadata_obj = metadata_cls(**metadata_args)
+            try:
+                metadata_obj = metadata_cls(**metadata_args)
+            except TypeError as err:
+                raise BoppArgumentError(
+                    f"Failed to instantiate metadata '{metadata_type}': {err}"
+                ) from err
     elif isinstance(metadata, dict):
-        meta_tag = metadata.get("metadata_type")
-        if meta_tag is not None and meta_tag in METADATA_TYPE_REGISTRY:
-            metadata_cls = METADATA_TYPE_REGISTRY[meta_tag]
+        if metadata_cls is not None:
             metadata_args = _extract_kwargs(metadata_cls, kwargs)
             metadata_obj = create_metadata(
                 metadata, bopp_version=bopp_version, **metadata_args
@@ -597,6 +672,9 @@ def create(
         sandbox=sandbox,
         groupings=groupings_obj,
     )
+
+    if validate:
+        globals()["validate"](ann, Annotation)
 
     if resolve_ext and payload_type == "ext":
         resolve_extensions(ann)
@@ -729,8 +807,16 @@ def append(
                 "groupings must be a dictionary or sequence of group assignments."
             )
 
+    facet_keys = (
+        set(payload_cols.keys()) | set(extent_cols.keys()) | set(confidence_cols.keys())
+    )
     for g in groupings_list:
         if g.name in obs and g.name not in group_assignments:
+            if g.name in facet_keys:
+                raise BoppArgumentError(
+                    f"Ambiguous field '{g.name}': matches both a facet column and a grouping layer. "
+                    "Pass grouping assignments explicitly via groupings={...}."
+                )
             group_assignments[g.name] = obs.pop(g.name)
 
     # Check required facet fields
@@ -845,82 +931,117 @@ def append(
                         )
 
         # Disjoint check against preceding observation
+        specs = EXTENT_AXES_METADATA.get(extent_tag, [])
         if getattr(extent, "disjoint", False) is True and n_obs > 0:
-            if extent_tag == "time_interval":
-                prev_end = extent.time[-1] + extent.duration[-1]
-                if obs["time"] < prev_end:
-                    warnings.warn(
-                        f"Appended observation (time={obs['time']}) overlaps with preceding observation (end={prev_end}), violating disjoint=True.",
-                        UserWarning,
-                        stacklevel=2,
-                    )
-            elif extent_tag == "time":
-                if obs["time"] <= extent.time[-1]:
-                    warnings.warn(
-                        f"Appended observation (time={obs['time']}) is not strictly after preceding observation (time={extent.time[-1]}), violating disjoint=True.",
-                        UserWarning,
-                        stacklevel=2,
-                    )
-            elif extent_tag == "score_interval":
-                prev_end = _to_coord(extent.quarter[-1]) + _to_coord(
-                    extent.duration[-1]
+            if len(specs) == 1 and specs[0]["kind"] == "origin_span":
+                orig_field = specs[0]["origin"]
+                span_field = specs[0]["span"]
+                prev_end = _to_coord(getattr(extent, orig_field)[-1]) + _to_coord(
+                    getattr(extent, span_field)[-1]
                 )
-                cur_start = _to_coord(obs["quarter"])
+                cur_start = _to_coord(obs[orig_field])
                 if cur_start < prev_end:
                     warnings.warn(
-                        f"Appended observation (quarter={cur_start}) overlaps with preceding observation (end={prev_end}), violating disjoint=True.",
+                        f"Appended observation ({orig_field}={cur_start}) overlaps with preceding observation (end={prev_end}), violating disjoint=True.",
                         UserWarning,
                         stacklevel=2,
                     )
-            elif extent_tag == "score_quarter":
-                prev_start = _to_coord(extent.quarter[-1])
-                cur_start = _to_coord(obs["quarter"])
+            elif len(specs) == 1 and specs[0]["kind"] == "point":
+                pt_field = specs[0]["field"]
+                prev_start = _to_coord(getattr(extent, pt_field)[-1])
+                cur_start = _to_coord(obs[pt_field])
                 if cur_start <= prev_start:
                     warnings.warn(
-                        f"Appended observation (quarter={cur_start}) is not strictly after preceding observation (quarter={prev_start}), violating disjoint=True.",
+                        f"Appended observation ({pt_field}={cur_start}) is not strictly after preceding observation ({pt_field}={prev_start}), violating disjoint=True.",
+                        UserWarning,
+                        stacklevel=2,
+                    )
+            elif extent_tag != "time_uniform":
+                cand_updates = {
+                    fname: [*vals, obs[fname]] for fname, vals in extent_cols.items()
+                }
+                cand_extent = msgspec.structs.replace(extent, **cand_updates)
+                if not is_disjoint(cand_extent):
+                    warnings.warn(
+                        f"Appended observation in '{extent_tag}' overlaps with existing observations, violating disjoint=True.",
                         UserWarning,
                         stacklevel=2,
                     )
 
         # Exhaustiveness check
         if getattr(extent, "exhaustive", False) is True and n_obs > 0:
-            if extent_tag == "time_interval":
-                prev_end = extent.time[-1] + extent.duration[-1]
-                if obs["time"] > prev_end:
-                    warnings.warn(
-                        f"Gap detected before appended observation (prev_end={prev_end}, cur_start={obs['time']}), violating exhaustive=True.",
-                        UserWarning,
-                        stacklevel=2,
-                    )
-            elif extent_tag == "score_interval":
-                prev_end = _to_coord(extent.quarter[-1]) + _to_coord(
-                    extent.duration[-1]
+            if len(specs) == 1 and specs[0]["kind"] == "origin_span":
+                orig_field = specs[0]["origin"]
+                span_field = specs[0]["span"]
+                prev_end = _to_coord(getattr(extent, orig_field)[-1]) + _to_coord(
+                    getattr(extent, span_field)[-1]
                 )
-                cur_start = _to_coord(obs["quarter"])
+                cur_start = _to_coord(obs[orig_field])
                 if cur_start > prev_end:
                     warnings.warn(
                         f"Gap detected before appended observation (prev_end={prev_end}, cur_start={cur_start}), violating exhaustive=True.",
                         UserWarning,
                         stacklevel=2,
                     )
+            elif extent_tag != "time_uniform":
+                cand_updates = {
+                    fname: [*vals, obs[fname]] for fname, vals in extent_cols.items()
+                }
+                cand_extent = msgspec.structs.replace(extent, **cand_updates)
+                if not is_exhaustive(cand_extent, N=n_obs + 1):
+                    warnings.warn(
+                        f"Appended observation in '{extent_tag}' leaves uncovered gaps, violating exhaustive=True.",
+                        UserWarning,
+                        stacklevel=2,
+                    )
 
     # Grouping layer disjoint check against preceding observation of same group
-    for g, gid in resolved_gids:
-        if (
-            getattr(g, "disjoint", False) is True
-            and extent is not None
-            and extent_tag == "time_interval"
-        ):
-            for idx in range(len(g.ids) - 1, -1, -1):
-                if g.ids[idx] == gid:
-                    prev_end = extent.time[idx] + extent.duration[idx]
-                    if obs["time"] < prev_end:
-                        warnings.warn(
-                            f"Appended observation in grouping '{g.name}' (group {gid}) overlaps with previous group member (end={prev_end}), violating disjoint=True.",
-                            UserWarning,
-                            stacklevel=2,
-                        )
-                    break
+    if extent is not None and extent is not msgspec.UNSET and extent_tag is not None:
+        g_specs = EXTENT_AXES_METADATA.get(extent_tag, [])
+        for g, gid in resolved_gids:
+            if getattr(g, "disjoint", False) is not True or gid < 0:
+                continue
+            if len(g_specs) == 1 and g_specs[0]["kind"] == "origin_span":
+                orig_field = g_specs[0]["origin"]
+                span_field = g_specs[0]["span"]
+                for idx in range(len(g.ids) - 1, -1, -1):
+                    if g.ids[idx] == gid:
+                        prev_end = _to_coord(
+                            getattr(extent, orig_field)[idx]
+                        ) + _to_coord(getattr(extent, span_field)[idx])
+                        cur_start = _to_coord(obs[orig_field])
+                        if cur_start < prev_end:
+                            warnings.warn(
+                                f"Appended observation in grouping '{g.name}' (group {gid}) overlaps with previous group member (end={prev_end}), violating disjoint=True.",
+                                UserWarning,
+                                stacklevel=2,
+                            )
+                        break
+            elif len(g_specs) == 1 and g_specs[0]["kind"] == "point":
+                pt_field = g_specs[0]["field"]
+                for idx in range(len(g.ids) - 1, -1, -1):
+                    if g.ids[idx] == gid:
+                        prev_start = _to_coord(getattr(extent, pt_field)[idx])
+                        cur_start = _to_coord(obs[pt_field])
+                        if cur_start <= prev_start:
+                            warnings.warn(
+                                f"Appended observation in grouping '{g.name}' (group {gid}) overlaps with previous group member ({pt_field}={prev_start}), violating disjoint=True.",
+                                UserWarning,
+                                stacklevel=2,
+                            )
+                        break
+            elif extent_tag != "time_uniform":
+                cand_updates = {
+                    fname: [*vals, obs[fname]] for fname, vals in extent_cols.items()
+                }
+                cand_extent = msgspec.structs.replace(extent, **cand_updates)
+                cand_g = msgspec.structs.replace(g, ids=[*g.ids, gid])
+                if not is_disjoint(cand_extent, grouping=cand_g, group_id=gid):
+                    warnings.warn(
+                        f"Appended observation in grouping '{g.name}' (group {gid}) overlaps with existing group members, violating disjoint=True.",
+                        UserWarning,
+                        stacklevel=2,
+                    )
 
     for fname in payload_cols:
         payload_cols[fname].append(obs[fname])
@@ -995,6 +1116,49 @@ def extend(
         If columnar observation dictionaries contain mismatched lengths.
     """
     ann: Any = annotation
+
+    if isinstance(observations, AnnotationDataFrame):
+        observations = from_dataframe(observations)
+    elif hasattr(observations, "to_dict") and hasattr(observations, "columns"):
+        df_cols = list(observations.columns)
+        if any(":" in c or c.startswith("group.") for c in df_cols):
+            compat_header: dict[str, Any] = {
+                "bopp_version": ann.bopp_version,
+                "media_id": ann.media_id,
+            }
+            for facet_name in ("payload", "extent", "confidence"):
+                f_obj = getattr(annotation, facet_name, None)
+                if f_obj is not None and f_obj is not msgspec.UNSET:
+                    f_attrs: dict[str, Any] = {}
+                    for fname in f_obj.__struct_fields__:
+                        if fname == f"{facet_name}_type":
+                            continue
+                        val = getattr(f_obj, fname)
+                        if (
+                            val is not None
+                            and val is not msgspec.UNSET
+                            and not isinstance(val, list)
+                        ):
+                            f_attrs[fname] = msgspec.to_builtins(val)
+                    if f_attrs:
+                        compat_header[facet_name] = f_attrs
+            raw_g = getattr(annotation, "groupings", None)
+            if raw_g not in (None, msgspec.UNSET):
+                compat_header["groupings"] = [
+                    {
+                        "name": g.name,
+                        "disjoint": getattr(g, "disjoint", False),
+                        "exhaustive": getattr(g, "exhaustive", False),
+                        **(
+                            {"labels": msgspec.to_builtins(g.labels)}
+                            if getattr(g, "labels", msgspec.UNSET)
+                            not in (None, msgspec.UNSET)
+                            else {}
+                        ),
+                    }
+                    for g in raw_g
+                ]
+            observations = from_dataframe(observations, header=compat_header)
 
     # 1. Compatibility check if observations is another Annotation
     if isinstance(observations, msgspec.Struct) and hasattr(observations, "media_id"):
@@ -1257,86 +1421,109 @@ def extend(
                             )
 
             # Disjoint sanity check
-            if n_obs_target > 0 and getattr(target_extent, "disjoint", False) is True:
-                if target_extent_tag == "time_interval":
-                    prev_end = target_extent.time[-1] + target_extent.duration[-1]
-                    cur_start = obs.extent.time[0]
+            if (
+                n_obs_target > 0
+                and src_len > 0
+                and getattr(target_extent, "disjoint", False) is True
+            ):
+                if len(specs) == 1 and specs[0]["kind"] == "origin_span":
+                    orig_field = specs[0]["origin"]
+                    span_field = specs[0]["span"]
+                    prev_end = _to_coord(
+                        getattr(target_extent, orig_field)[-1]
+                    ) + _to_coord(getattr(target_extent, span_field)[-1])
+                    cur_start = _to_coord(getattr(obs.extent, orig_field)[0])
                     if cur_start < prev_end:
                         warnings.warn(
-                            f"Extended observation (time={cur_start}) overlaps with preceding observation (end={prev_end}), violating disjoint=True.",
+                            f"Extended observation ({orig_field}={cur_start}) overlaps with preceding observation (end={prev_end}), violating disjoint=True.",
                             UserWarning,
                             stacklevel=2,
                         )
-                elif target_extent_tag == "time":
-                    prev_time = target_extent.time[-1]
-                    cur_time = obs.extent.time[0]
-                    if cur_time <= prev_time:
-                        warnings.warn(
-                            f"Extended observation (time={cur_time}) is not strictly after preceding observation (time={prev_time}), violating disjoint=True.",
-                            UserWarning,
-                            stacklevel=2,
-                        )
-                elif target_extent_tag == "score_interval":
-                    prev_end = _to_coord(target_extent.quarter[-1]) + _to_coord(
-                        target_extent.duration[-1]
-                    )
-                    cur_start = _to_coord(obs.extent.quarter[0])
-                    if cur_start < prev_end:
-                        warnings.warn(
-                            f"Extended observation (quarter={cur_start}) overlaps with preceding observation (end={prev_end}), violating disjoint=True.",
-                            UserWarning,
-                            stacklevel=2,
-                        )
-                elif target_extent_tag == "score_quarter":
-                    prev_start = _to_coord(target_extent.quarter[-1])
-                    cur_start = _to_coord(obs.extent.quarter[0])
+                elif len(specs) == 1 and specs[0]["kind"] == "point":
+                    pt_field = specs[0]["field"]
+                    prev_start = _to_coord(getattr(target_extent, pt_field)[-1])
+                    cur_start = _to_coord(getattr(obs.extent, pt_field)[0])
                     if cur_start <= prev_start:
                         warnings.warn(
-                            f"Extended observation (quarter={cur_start}) is not strictly after preceding observation (quarter={prev_start}), violating disjoint=True.",
+                            f"Extended observation ({pt_field}={cur_start}) is not strictly after preceding observation ({pt_field}={prev_start}), violating disjoint=True.",
+                            UserWarning,
+                            stacklevel=2,
+                        )
+                elif target_extent_tag != "time_uniform":
+                    cand_updates = {
+                        fname: [*e_cols_target[fname], *e_cols_src[fname]]
+                        for fname in e_cols_target
+                    }
+                    cand_extent = msgspec.structs.replace(
+                        target_extent, **cand_updates
+                    )
+                    if not is_disjoint(cand_extent):
+                        warnings.warn(
+                            f"Extended observations in '{target_extent_tag}' overlap with existing observations, violating disjoint=True.",
                             UserWarning,
                             stacklevel=2,
                         )
 
             # Exhaustiveness check
-            if n_obs_target > 0 and getattr(target_extent, "exhaustive", False) is True:
-                if target_extent_tag == "time_interval":
-                    prev_end = target_extent.time[-1] + target_extent.duration[-1]
-                    cur_start = obs.extent.time[0]
+            if (
+                n_obs_target > 0
+                and src_len > 0
+                and getattr(target_extent, "exhaustive", False) is True
+            ):
+                if len(specs) == 1 and specs[0]["kind"] == "origin_span":
+                    orig_field = specs[0]["origin"]
+                    span_field = specs[0]["span"]
+                    prev_end = _to_coord(
+                        getattr(target_extent, orig_field)[-1]
+                    ) + _to_coord(getattr(target_extent, span_field)[-1])
+                    cur_start = _to_coord(getattr(obs.extent, orig_field)[0])
                     if cur_start > prev_end:
                         warnings.warn(
                             f"Gap detected before extended observation (prev_end={prev_end}, cur_start={cur_start}), violating exhaustive=True.",
                             UserWarning,
                             stacklevel=2,
                         )
-                elif target_extent_tag == "score_interval":
-                    prev_end = _to_coord(target_extent.quarter[-1]) + _to_coord(
-                        target_extent.duration[-1]
+                elif target_extent_tag != "time_uniform":
+                    cand_updates = {
+                        fname: [*e_cols_target[fname], *e_cols_src[fname]]
+                        for fname in e_cols_target
+                    }
+                    cand_extent = msgspec.structs.replace(
+                        target_extent, **cand_updates
                     )
-                    cur_start = _to_coord(obs.extent.quarter[0])
-                    if cur_start > prev_end:
+                    if not is_exhaustive(cand_extent, N=n_obs_target + src_len):
                         warnings.warn(
-                            f"Gap detected before extended observation (prev_end={prev_end}, cur_start={cur_start}), violating exhaustive=True.",
+                            f"Extended observations in '{target_extent_tag}' leave uncovered gaps, violating exhaustive=True.",
                             UserWarning,
                             stacklevel=2,
                         )
 
             # Grouping layer disjoint check
-            if n_obs_target > 0:
+            if n_obs_target > 0 and src_len > 0:
                 for idx in range(len(g_target)):
                     gt = g_target[idx]
-                    if (
-                        getattr(gt, "disjoint", False) is True
-                        and target_extent_tag == "time_interval"
-                    ):
-                        last_end: dict[int, float] = {}
+                    if getattr(gt, "disjoint", False) is not True:
+                        continue
+                    if len(specs) == 1 and specs[0]["kind"] == "origin_span":
+                        orig_field = specs[0]["origin"]
+                        span_field = specs[0]["span"]
+                        tgt_origs = getattr(target_extent, orig_field)
+                        tgt_spans = getattr(target_extent, span_field)
+                        src_origs = getattr(obs.extent, orig_field)
+                        src_spans = getattr(obs.extent, span_field)
+                        last_end: dict[int, Any] = {}
                         for k in range(n_obs_target):
                             gid_k = gt.ids[k]
-                            end_k = target_extent.time[k] + target_extent.duration[k]
-                            last_end[gid_k] = end_k
+                            if gid_k >= 0:
+                                last_end[gid_k] = _to_coord(tgt_origs[k]) + _to_coord(
+                                    tgt_spans[k]
+                                )
                         remap_ids = merged_groupings_data[idx][1]
                         for j in range(src_len):
                             gid_j = remap_ids[j]
-                            cur_t = obs.extent.time[j]
+                            if gid_j < 0:
+                                continue
+                            cur_t = _to_coord(src_origs[j])
                             if gid_j in last_end and cur_t < last_end[gid_j]:
                                 warnings.warn(
                                     f"Extended observation in grouping '{gt.name}' (group {gid_j}) overlaps with previous group member (end={last_end[gid_j]}), violating disjoint=True.",
@@ -1344,7 +1531,48 @@ def extend(
                                     stacklevel=2,
                                 )
                                 break
-                            last_end[gid_j] = cur_t + obs.extent.duration[j]
+                            last_end[gid_j] = cur_t + _to_coord(src_spans[j])
+                    elif len(specs) == 1 and specs[0]["kind"] == "point":
+                        pt_field = specs[0]["field"]
+                        tgt_pts = getattr(target_extent, pt_field)
+                        src_pts = getattr(obs.extent, pt_field)
+                        last_pt: dict[int, Any] = {}
+                        for k in range(n_obs_target):
+                            gid_k = gt.ids[k]
+                            if gid_k >= 0:
+                                last_pt[gid_k] = _to_coord(tgt_pts[k])
+                        remap_ids = merged_groupings_data[idx][1]
+                        for j in range(src_len):
+                            gid_j = remap_ids[j]
+                            if gid_j < 0:
+                                continue
+                            cur_t = _to_coord(src_pts[j])
+                            if gid_j in last_pt and cur_t <= last_pt[gid_j]:
+                                warnings.warn(
+                                    f"Extended observation in grouping '{gt.name}' (group {gid_j}) overlaps with previous group member ({pt_field}={last_pt[gid_j]}), violating disjoint=True.",
+                                    UserWarning,
+                                    stacklevel=2,
+                                )
+                                break
+                            last_pt[gid_j] = cur_t
+                    elif target_extent_tag != "time_uniform":
+                        cand_updates = {
+                            fname: [*e_cols_target[fname], *e_cols_src[fname]]
+                            for fname in e_cols_target
+                        }
+                        cand_extent = msgspec.structs.replace(
+                            target_extent, **cand_updates
+                        )
+                        remap_ids = merged_groupings_data[idx][1]
+                        cand_g = msgspec.structs.replace(
+                            gt, ids=[*gt.ids, *remap_ids]
+                        )
+                        if not is_disjoint(cand_extent, grouping=cand_g):
+                            warnings.warn(
+                                f"Extended observation in grouping '{gt.name}' overlaps with existing group members, violating disjoint=True.",
+                                UserWarning,
+                                stacklevel=2,
+                            )
 
         # Commit observation rows to target arrays
         for fname in p_cols_target:
@@ -1387,31 +1615,60 @@ def extend(
 
     # 3. Columnar dictionary conversion
     if isinstance(observations, dict):
-        lens = [
-            len(v)
-            for v in observations.values()
-            if isinstance(v, (list, tuple, Sequence))
-            and not isinstance(v, (str, bytes))
-        ]
+        lens: list[int] = []
+        for col_name, col_vals in observations.items():
+            if not isinstance(col_vals, Sequence) or isinstance(
+                col_vals, (str, bytes)
+            ):
+                raise BoppArgumentError(
+                    f"Column '{col_name}' in observations dict must be a sequence (not {type(col_vals).__name__})."
+                )
+            lens.append(len(col_vals))
         if len(set(lens)) > 1:
             raise BoppArrayError(
                 f"Mismatched array lengths in observations dict: {set(lens)}"
             )
         K = lens[0] if lens else 0
-        observations = [{k: observations[k][i] for k in observations} for i in range(K)]
+        observations = [
+            {col_name: observations[col_name][i] for col_name in observations}
+            for i in range(K)
+        ]
 
     # 4. Sequence of observation dicts
     if isinstance(observations, Sequence) and not isinstance(
         observations, (str, bytes)
     ):
-        if inplace:
-            for obs_item in observations:
-                append(annotation, obs_item, inplace=True, update_bounds=update_bounds)
-            return annotation
-
         target_seq: Any = copy.deepcopy(annotation)
         for obs_item in observations:
             append(target_seq, obs_item, inplace=True, update_bounds=update_bounds)
+
+        if inplace:
+            p_cols_orig, e_cols_orig, c_cols_orig, g_orig = _get_annotation_columns(
+                annotation
+            )
+            p_cols_staged, e_cols_staged, c_cols_staged, g_staged = (
+                _get_annotation_columns(target_seq)
+            )
+            for fname, orig_list in p_cols_orig.items():
+                orig_list[:] = p_cols_staged[fname]
+            for fname, orig_list in e_cols_orig.items():
+                orig_list[:] = e_cols_staged[fname]
+            for fname, orig_list in c_cols_orig.items():
+                orig_list[:] = c_cols_staged[fname]
+            for idx, orig_g in enumerate(g_orig):
+                orig_g.ids[:] = g_staged[idx].ids
+                orig_g.labels = g_staged[idx].labels
+            orig_ext = getattr(annotation, "extent", None)
+            staged_ext = getattr(target_seq, "extent", None)
+            if orig_ext not in (None, msgspec.UNSET) and staged_ext not in (
+                None,
+                msgspec.UNSET,
+            ):
+                for fname in orig_ext.__struct_fields__:
+                    if fname.startswith(("min_", "max_")):
+                        setattr(orig_ext, fname, getattr(staged_ext, fname))
+            ann.id = msgspec.UNSET
+            return annotation
         new_parents, new_sandbox = _derive_parents_and_sandbox(annotation, "Extending")
         target_seq.parents = new_parents
         target_seq.sandbox = new_sandbox

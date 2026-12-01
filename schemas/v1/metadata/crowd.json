@@ -22,5 +22,11 @@
             "description": "The method used to reach consensus among annotators (e.g., majority vote, expert review)."
         }
     },
-    "required": ["metadata_type", "platform", "num_annotators", "consensus"]
+    "required": [
+        "metadata_type",
+        "platform",
+        "num_annotators",
+        "consensus"
+    ],
+    "additionalProperties": false
 }

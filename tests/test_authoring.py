@@ -281,7 +281,7 @@ def test_create_edge_cases_and_errors():
         bopp.BoppArgumentError, match="Cannot specify both 'grouping' and 'groupings'"
     ):
         bopp.create(
-            media_id="m",
+            media_id="test:m",
             payload_type="tag",
             value=["a"],
             grouping=g1,
@@ -289,18 +289,18 @@ def test_create_edge_cases_and_errors():
         )
 
     # 2. empty=True with explicit payload field provided (hits 471->470 branch)
-    ann_empty_val = bopp.create(media_id="m", payload_type="tag", empty=True, value=[])
+    ann_empty_val = bopp.create(media_id="test:m", payload_type="tag", empty=True, value=[])
     assert ann_empty_val.payload.value == []
 
     # 3. empty=True with confidence_type (hits lines 501-506)
     ann_conf = bopp.create(
-        media_id="m", payload_type="tag", confidence_type="likelihood", empty=True
+        media_id="test:m", payload_type="tag", confidence_type="likelihood", empty=True
     )
     assert ann_conf.confidence.confidence == []
 
     # 3b. empty=True with confidence list already provided (branch 502->501)
     ann_conf2 = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         confidence_type="likelihood",
         confidence=[],
@@ -311,7 +311,7 @@ def test_create_edge_cases_and_errors():
     # 4. Conflicting metadata_type vs dict metadata_type (line 521)
     with pytest.raises(bopp.BoppArgumentError, match="Conflicting metadata_type"):
         bopp.create(
-            media_id="m",
+            media_id="test:m",
             payload_type="tag",
             empty=True,
             metadata_type="human",
@@ -323,7 +323,7 @@ def test_create_edge_cases_and_errors():
         bopp.BoppArgumentError, match="Failed to instantiate metadata 'human'"
     ):
         bopp.create(
-            media_id="m",
+            media_id="test:m",
             payload_type="tag",
             empty=True,
             metadata_type="human",
@@ -333,7 +333,7 @@ def test_create_edge_cases_and_errors():
     # 6. resolve_ext=True with payload_type="ext" (line 580)
     with pytest.warns(UserWarning, match="No extension registered"):
         ann_ext = bopp.create(
-            media_id="m",
+            media_id="test:m",
             payload_type="ext",
             ext_schema="http://example.com/schema",
             value=[{"name": "item1", "score": 1.0}],
@@ -343,16 +343,16 @@ def test_create_edge_cases_and_errors():
 
     # 7. Unrecognized facet types
     with pytest.raises(bopp.BoppRegistryError, match="Unrecognized payload type"):
-        bopp.create(media_id="m", payload_type="invalid_payload")
+        bopp.create(media_id="test:m", payload_type="invalid_payload")
 
     with pytest.raises(bopp.BoppRegistryError, match="Unrecognized extent type"):
         bopp.create(
-            media_id="m", payload_type="tag", extent_type="invalid_extent", empty=True
+            media_id="test:m", payload_type="tag", extent_type="invalid_extent", empty=True
         )
 
     with pytest.raises(bopp.BoppRegistryError, match="Unrecognized confidence type"):
         bopp.create(
-            media_id="m",
+            media_id="test:m",
             payload_type="tag",
             confidence_type="invalid_confidence",
             empty=True,
@@ -360,7 +360,7 @@ def test_create_edge_cases_and_errors():
 
     with pytest.raises(bopp.BoppRegistryError, match="Unrecognized metadata type"):
         bopp.create(
-            media_id="m",
+            media_id="test:m",
             payload_type="tag",
             metadata_type="invalid_metadata",
             empty=True,
@@ -373,7 +373,7 @@ def test_create_edge_cases_and_errors():
         match="Cannot specify both 'metadata' and 'metadata_type'",
     ):
         bopp.create(
-            media_id="m",
+            media_id="test:m",
             payload_type="tag",
             metadata_type="human",
             metadata=meta_obj,
@@ -382,7 +382,7 @@ def test_create_edge_cases_and_errors():
 
     # 9. metadata_type without dict metadata passed as kwargs
     ann_meta_kwargs = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         metadata_type="human",
         annotator_id="bob",
@@ -393,7 +393,7 @@ def test_create_edge_cases_and_errors():
 
     # 10. metadata as dict without metadata_type
     ann_meta_dict = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         metadata={
             "metadata_type": "human",
@@ -406,7 +406,7 @@ def test_create_edge_cases_and_errors():
 
     # 10b. metadata as dict without metadata_type merging kwargs
     ann_meta_dict_kwargs = bopp.create(
-        media_id="m",
+        media_id="test:m",
         payload_type="tag",
         metadata={"metadata_type": "human"},
         annotator_id="dave",
@@ -418,7 +418,7 @@ def test_create_edge_cases_and_errors():
 
     # 11. Unconsumed keyword arguments
     with pytest.raises(bopp.BoppArgumentError, match="Unconsumed keyword arguments"):
-        bopp.create(media_id="m", payload_type="tag", empty=True, unexpected_field=123)
+        bopp.create(media_id="test:m", payload_type="tag", empty=True, unexpected_field=123)
 
 
 def test_validate_variants():
@@ -442,3 +442,59 @@ def test_validate_variants():
         )
         is True
     )
+
+
+def test_create_validation_metadata_and_collisions():
+    # 1. validate=True vs validate=False
+    with pytest.raises(bopp.BoppValidationError):
+        bopp.create(
+            media_id="bad_bare_id",
+            payload_type="tag",
+            value=["a"],
+        )
+    deferred = bopp.create(
+        media_id="bad_bare_id",
+        payload_type="tag",
+        value=["a"],
+        validate=False,
+    )
+    with pytest.raises(bopp.BoppValidationError):
+        bopp.validate(deferred)
+
+    # 2. create_metadata validates both str and dict inputs
+    with pytest.raises(bopp.BoppValidationError):
+        bopp.create_metadata("human", annotator_id=123, tool="t")  # type: ignore[arg-type]
+    with pytest.raises(bopp.BoppValidationError):
+        bopp.create_metadata({"metadata_type": "human", "annotator_id": 123, "tool": "t"})
+
+    # 3. confidence_type="" does not get ignored; raises BoppRegistryError
+    with pytest.raises(bopp.BoppRegistryError):
+        bopp.create(
+            media_id="test:m",
+            payload_type="tag",
+            value=["a"],
+            confidence_type="",
+        )
+
+    # 4. Cross-facet kwarg collision detection (num_annotators / description)
+    with pytest.raises(bopp.BoppArgumentError, match="num_annotators"):
+        bopp.create(
+            media_id="test:m",
+            payload_type="tag",
+            value=["a"],
+            confidence_type="agreement",
+            confidence=[1.0],
+            metadata_type="crowd",
+            platform="mturk",
+            consensus="majority",
+            num_annotators=3,
+        )
+    with pytest.raises(bopp.BoppArgumentError, match="description"):
+        bopp.create(
+            media_id="test:m",
+            payload_type="marker",
+            metadata_type="derived",
+            transform="trim",
+            description="ambiguous",
+        )
+

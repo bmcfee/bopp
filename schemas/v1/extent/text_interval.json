@@ -49,5 +49,6 @@
     "length",
     "disjoint",
     "exhaustive"
-  ]
+  ],
+  "additionalProperties": false
 }

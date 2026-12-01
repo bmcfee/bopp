@@ -17,5 +17,10 @@
             "description": "The tool or software used by the annotator."
         }
     },
-    "required": ["metadata_type", "annotator_id", "tool"]
+    "required": [
+        "metadata_type",
+        "annotator_id",
+        "tool"
+    ],
+    "additionalProperties": false
 }

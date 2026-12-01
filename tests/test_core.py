@@ -8,6 +8,7 @@ import pytest
 
 from bopp.base import BoppBase, GroupingBase
 from bopp.core import (
+    BOPP_NAMESPACE,
     _extract_kwargs,
     create,
     ensure_annotation_id,
@@ -127,7 +128,7 @@ def test_validate_annotation_id_missing():
 
 
 def test_create_with_parents():
-    parent_id = str(uuid.uuid4())
+    parent_id = str(uuid.uuid5(BOPP_NAMESPACE, "parent"))
     ann = create(
         bopp_version="1.0",
         media_id="audio:123",
@@ -255,7 +256,8 @@ def test_repr_mimebundle():
 
     # Check that invocation with include and exclude succeeds
     bundle_filtered = ann._repr_mimebundle_(include=["text/plain"], exclude=[mime_type])
-    assert mime_type in bundle_filtered
+    assert "text/plain" in bundle_filtered
+    assert mime_type not in bundle_filtered
 
 
 def test_grouping_without_labels():
@@ -359,7 +361,7 @@ def test_duplicate_grouping_names_raises():
     ):
         Annotation(
             media_id="audio:1",
-            bopp_version="1.0.0",
+            bopp_version="1.0",
             metadata=HumanAnnotationMetadata(annotator_id="user_1", tool="manual"),
             payload=MarkerPayload(description="test"),
             groupings=[
@@ -472,14 +474,17 @@ def test_create_chord_unicode_accidentals():
     assert validate(ann) is True
 
     # Invalid chord should raise validation error
-    bad_chord = create(
-        media_id="audio:chord_invalid",
-        payload_type="chord",
-        extent_type="time_interval",
-        time=[0.0],
-        duration=[1.0],
-        value=["H:invalid"],
-    )
+    chord_kwargs = {
+        "media_id": "audio:chord_invalid",
+        "payload_type": "chord",
+        "extent_type": "time_interval",
+        "time": [0.0],
+        "duration": [1.0],
+        "value": ["H:invalid"],
+    }
+    with pytest.raises(BoppValidationError):
+        create(**chord_kwargs)
+    bad_chord = create(validate=False, **chord_kwargs)
     with pytest.raises(BoppValidationError):
         validate(bad_chord)
 
@@ -496,14 +501,17 @@ def test_create_key_mode_unicode_accidentals():
     assert validate(ann) is True
 
     # Invalid key mode
-    bad_key = create(
-        media_id="audio:key_invalid",
-        payload_type="key_mode",
-        extent_type="time_interval",
-        time=[0.0],
-        duration=[1.0],
-        value=["InvalidKey"],
-    )
+    key_kwargs = {
+        "media_id": "audio:key_invalid",
+        "payload_type": "key_mode",
+        "extent_type": "time_interval",
+        "time": [0.0],
+        "duration": [1.0],
+        "value": ["InvalidKey"],
+    }
+    with pytest.raises(BoppValidationError):
+        create(**key_kwargs)
+    bad_key = create(validate=False, **key_kwargs)
     with pytest.raises(BoppValidationError):
         validate(bad_key)
 
@@ -519,23 +527,29 @@ def test_create_note_payload():
     assert validate(ann) is True
 
     # Invalid SPN notes
-    bad_note1 = create(
-        media_id="audio:note_invalid",
-        payload_type="note",
-        extent_type="time",
-        time=[0.0],
-        value=["H4"],
-    )
+    note1_kwargs = {
+        "media_id": "audio:note_invalid",
+        "payload_type": "note",
+        "extent_type": "time",
+        "time": [0.0],
+        "value": ["H4"],
+    }
+    with pytest.raises(BoppValidationError):
+        create(**note1_kwargs)
+    bad_note1 = create(validate=False, **note1_kwargs)
     with pytest.raises(BoppValidationError):
         validate(bad_note1)
 
-    bad_note2 = create(
-        media_id="audio:note_invalid",
-        payload_type="note",
-        extent_type="time",
-        time=[0.0],
-        value=["C"],  # missing octave
-    )
+    note2_kwargs = {
+        "media_id": "audio:note_invalid",
+        "payload_type": "note",
+        "extent_type": "time",
+        "time": [0.0],
+        "value": ["C"],  # missing octave
+    }
+    with pytest.raises(BoppValidationError):
+        create(**note2_kwargs)
+    bad_note2 = create(validate=False, **note2_kwargs)
     with pytest.raises(BoppValidationError):
         validate(bad_note2)
 
@@ -555,7 +569,7 @@ def test_create_lyrics_payload():
         assert validate(ann) is True
 
     # Missing mandatory language
-    with pytest.raises((BoppValidationError, TypeError)):
+    with pytest.raises(BoppArgumentError):
         create(
             media_id="audio:lyrics",
             payload_type="lyrics",
@@ -566,14 +580,17 @@ def test_create_lyrics_payload():
 
     # Invalid BCP 47 tags
     for invalid_lang in ("123", "en_US", "e"):
-        bad_lyrics = create(
-            media_id="audio:lyrics",
-            payload_type="lyrics",
-            extent_type="time",
-            time=[0.1],
-            value=["hello"],
-            language=invalid_lang,
-        )
+        lyrics_kwargs = {
+            "media_id": "audio:lyrics",
+            "payload_type": "lyrics",
+            "extent_type": "time",
+            "time": [0.1],
+            "value": ["hello"],
+            "language": invalid_lang,
+        }
+        with pytest.raises(BoppValidationError):
+            create(**lyrics_kwargs)
+        bad_lyrics = create(validate=False, **lyrics_kwargs)
         with pytest.raises(BoppValidationError):
             validate(bad_lyrics)
 
@@ -736,3 +753,117 @@ def test_create_with_types():
 def test_create_missing_payload_type():
     with pytest.raises(TypeError, match="payload_type"):
         create(media_id="audio:missing")  # type: ignore[call-arg]
+
+
+def test_010_strictness_and_invariants():
+    import bopp
+    from bopp.models.v1.payload.tag import TagPayload
+
+    # 1. Top-level API exports
+    for attr in (
+        "AnnotationDataFrame",
+        "to_dataframe",
+        "from_dataframe",
+        "load_bopp_json",
+        "save_bopp_json",
+        "load_bopp_csv",
+        "save_bopp_csv",
+        "load_bopp_msgpack",
+        "save_bopp_msgpack",
+    ):
+        assert hasattr(bopp, attr)
+
+    # 2. additionalProperties / forbid_unknown_fields across structs
+    with pytest.raises(msgspec.ValidationError):
+        msgspec.json.decode(
+            b'{"payload_type": "tag", "value": ["a"], "unknown_key": 1}',
+            type=TagPayload,
+        )
+    with pytest.raises(BoppValidationError):
+        validate(
+            {
+                "media_id": "audio:1",
+                "bopp_version": "1.0",
+                "payload": {"payload_type": "tag", "value": ["a"]},
+                "extra": 123,
+            },
+            Annotation,
+        )
+
+    # 3. parents must be valid UUIDv5
+    with pytest.raises(BoppValidationError):
+        create(
+            media_id="audio:1",
+            payload_type="tag",
+            value=["a"],
+            parents=[str(uuid.uuid4())],
+        )
+
+    # 4. Pickup beats (0) are valid
+    pickup = create(
+        media_id="audio:beats",
+        payload_type="beat",
+        extent_type="time",
+        time=[0.2, 0.7, 1.2],
+        value=[0, 1, 2],
+    )
+    assert pickup.payload.value == [0, 1, 2]
+    assert validate(pickup) is True
+
+    # 5. Invariant bounds: freq_min > freq_max and min_* > max_*
+    with pytest.raises(BoppValidationError):
+        create(
+            media_id="audio:tf",
+            payload_type="tag",
+            extent_type="time_frequency_box",
+            time=[0.0],
+            duration=[1.0],
+            freq_min=[500.0],
+            freq_max=[100.0],
+            value=["x"],
+        )
+    with pytest.raises(BoppValidationError):
+        create(
+            media_id="audio:bounds",
+            payload_type="tag",
+            extent_type="time",
+            time=[1.0],
+            min_time=5.0,
+            max_time=1.0,
+            value=["x"],
+        )
+
+    # 6. marker + time_uniform (no columnar fields) is rejected
+    with pytest.raises((BoppValidationError, ValueError)):
+        create(
+            media_id="audio:marker_tu",
+            payload_type="marker",
+            description="cue",
+            extent_type="time_uniform",
+            start_time=0.0,
+            sampling_period=0.1,
+        )
+
+    # 7. __len__ across columnar, marker+extent, and extentless
+    assert len(pickup) == 3
+    ann_marker_time = create(
+        media_id="audio:m",
+        payload_type="marker",
+        description="cue",
+        extent_type="time",
+        time=[1.0, 2.0],
+    )
+    assert len(ann_marker_time) == 2
+    ann_marker_only = create(
+        media_id="audio:m_only",
+        payload_type="marker",
+        description="cue",
+    )
+    assert len(ann_marker_only) == 0
+    ann_tag_only = create(
+        media_id="audio:tag_only",
+        payload_type="tag",
+        value=["a", "b"],
+    )
+    assert len(ann_tag_only) == 2
+
