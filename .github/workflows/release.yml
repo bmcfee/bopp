@@ -25,7 +25,9 @@ jobs:
 
       - name: Verify tag matches package version
         run: |
-          python -c "import os, bopp; tag = os.environ['GITHUB_REF_NAME'].removeprefix('v'); assert tag == bopp.__version__, f'Tag {tag!r} != bopp.__version__ {bopp.__version__!r}'"
+          tag="${GITHUB_REF_NAME#v}"
+          ver="$(hatch version)"
+          test "$tag" = "$ver" || { echo "Tag '$tag' != hatch version '$ver'" >&2; exit 1; }
 
       - name: Build distributions
         run: hatch build
@@ -34,7 +36,7 @@ jobs:
         run: |
           python -m venv /tmp/release-smoke
           /tmp/release-smoke/bin/python -m pip install dist/*.whl
-          /tmp/release-smoke/bin/python -c "import bopp; print(bopp.__version__)"
+          /tmp/release-smoke/bin/python -c "import os, bopp; tag = os.environ['GITHUB_REF_NAME'].removeprefix('v'); assert tag == bopp.__version__, f'Tag {tag!r} != bopp.__version__ {bopp.__version__!r}'; print(bopp.__version__)"
 
       - name: Upload distribution artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
