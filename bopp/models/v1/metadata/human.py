@@ -5,12 +5,12 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import Meta
-
-from bopp.base import BoppStruct
+from msgspec import Meta, Struct
 
 
-class HumanAnnotationMetadata(BoppStruct, tag_field="metadata_type", tag="human"):
+class HumanAnnotationMetadata(
+    Struct, forbid_unknown_fields=True, tag_field="metadata_type", tag="human"
+):
     """
     Metadata for annotations created by human annotators.
     """

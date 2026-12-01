@@ -498,3 +498,35 @@ def test_create_validation_metadata_and_collisions():
             description="ambiguous",
         )
 
+    # 5. Missing required args on confidence / metadata wrapped in BoppArgumentError
+    with pytest.raises(
+        bopp.BoppArgumentError, match="Failed to instantiate confidence"
+    ):
+        bopp.create(
+            media_id="test:m",
+            payload_type="tag",
+            value=["a"],
+            confidence_type="likelihood",
+        )
+    with pytest.raises(
+        bopp.BoppArgumentError, match="Failed to instantiate metadata"
+    ):
+        bopp.create(
+            media_id="test:m",
+            payload_type="tag",
+            value=["a"],
+            metadata_type="human",
+            annotator_id="u1",  # missing required 'tool'
+        )
+    with pytest.raises(
+        bopp.BoppArgumentError, match="Failed to instantiate metadata"
+    ):
+        bopp.create(
+            media_id="test:m",
+            payload_type="tag",
+            value=["a"],
+            metadata_type="human",
+            metadata={"metadata_type": "human", "annotator_id": "u1"},
+        )
+
+

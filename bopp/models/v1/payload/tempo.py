@@ -5,14 +5,14 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import Meta
-
-from bopp.base import BoppStruct
+from msgspec import Meta, Struct
 
 type ValueItem = Annotated[float, Meta(ge=0.0)]
 
 
-class TempoPayload(BoppStruct, tag_field="payload_type", tag="tempo"):
+class TempoPayload(
+    Struct, forbid_unknown_fields=True, tag_field="payload_type", tag="tempo"
+):
     value: Annotated[
         list[ValueItem],
         Meta(description="Tempo measurements, in beats per minute (BPM)"),

@@ -128,7 +128,6 @@ Versioning & Base Classes
     :toctree: generated/
     :nosignatures:
 
-    BoppStruct
     BoppBase
     GroupingBase
 

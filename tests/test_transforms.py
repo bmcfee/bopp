@@ -4847,3 +4847,15 @@ def test_transforms_010_fixes():
     assert trim(ann_unsorted, start=1.5).metadata.software == expected_sw
     assert shift(ann_unsorted, 1.0).metadata.software == expected_sw
 
+    # 6. to_times() on empty Time annotation fills all requested times
+    ann_empty_pt = create(
+        media_id="track:empty_pt",
+        payload_type="tag",
+        extent_type="time",
+        empty=True,
+    )
+    res_empty_pt = to_times(ann_empty_pt, times=[0.5, 1.5], fill_value="none")
+    assert res_empty_pt.payload.value == ["none", "none"]
+    assert res_empty_pt.extent.time == [0.5, 1.5]
+
+

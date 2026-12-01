@@ -9,11 +9,7 @@ import msgspec
 from .exceptions import BoppArrayError, BoppValidationError
 
 
-class BoppStruct(msgspec.Struct, forbid_unknown_fields=True):
-    """Strict base struct for all BOPP models, forbidding unknown fields."""
-
-
-class BoppBase(BoppStruct):
+class BoppBase(msgspec.Struct):
     """Base class for BOPP models.
 
     Dynamically validates parallel columnar arrays on the root Annotation node,
@@ -341,7 +337,7 @@ class BoppBase(BoppStruct):
         )
 
 
-class GroupingBase(BoppStruct):
+class GroupingBase(msgspec.Struct):
     """Base class for BOPP Grouping objects.
 
     This primarily exists to implement a post-init check on distinctness of values

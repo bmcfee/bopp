@@ -6,9 +6,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated
 
-from msgspec import UNSET, Meta, UnsetType
-
-from bopp.base import BoppStruct
+from msgspec import UNSET, Meta, Struct, UnsetType
 
 
 class RelationEnum(StrEnum):
@@ -21,7 +19,9 @@ class RelationEnum(StrEnum):
     live_performance = "live_performance"
 
 
-class RelationPayload(BoppStruct, tag_field="payload_type", tag="relation"):
+class RelationPayload(
+    Struct, forbid_unknown_fields=True, tag_field="payload_type", tag="relation"
+):
     """
     Columnar payload defining relationships between works (covers, quotes, etc).
     """

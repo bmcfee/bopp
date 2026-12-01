@@ -5,9 +5,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import UNSET, Meta, UnsetType
-
-from bopp.base import BoppStruct
+from msgspec import UNSET, Meta, Struct, UnsetType
 
 type AzimuthItem = Annotated[float, Meta(ge=-180.0, lt=180.0)]
 
@@ -18,7 +16,9 @@ type ElevationItem = Annotated[float, Meta(ge=-90.0, le=90.0)]
 type Radiu = Annotated[float, Meta(ge=0.0)]
 
 
-class SphericalTimeExtent(BoppStruct, tag_field="extent_type", tag="spherical_time"):
+class SphericalTimeExtent(
+    Struct, forbid_unknown_fields=True, tag_field="extent_type", tag="spherical_time"
+):
     """
     Spatiotemporal point coordinates in spherical space with timestamps.
     """

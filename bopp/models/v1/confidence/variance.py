@@ -5,14 +5,14 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import Meta
-
-from bopp.base import BoppStruct
+from msgspec import Meta, Struct
 
 type ConfidenceItem = Annotated[float, Meta(ge=0.0)]
 
 
-class VarianceConfidence(BoppStruct, tag_field="confidence_type", tag="variance"):
+class VarianceConfidence(
+    Struct, forbid_unknown_fields=True, tag_field="confidence_type", tag="variance"
+):
     confidence: Annotated[
         list[ConfidenceItem], Meta(description="The variance of each observation")
     ]

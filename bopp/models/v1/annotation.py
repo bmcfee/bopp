@@ -19,7 +19,7 @@ type Parent = Annotated[
 ]
 
 
-class Annotation(BoppBase):
+class Annotation(BoppBase, forbid_unknown_fields=True):
     media_id: Annotated[str, Meta(pattern="^[a-zA-Z0-9]+:.*$")]
     bopp_version: Annotated[
         str,

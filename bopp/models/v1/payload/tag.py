@@ -5,10 +5,10 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import Meta
-
-from bopp.base import BoppStruct
+from msgspec import Meta, Struct
 
 
-class TagPayload(BoppStruct, tag_field="payload_type", tag="tag"):
+class TagPayload(
+    Struct, forbid_unknown_fields=True, tag_field="payload_type", tag="tag"
+):
     value: Annotated[list[str], Meta(description="Tag vocabularies allow all strings")]

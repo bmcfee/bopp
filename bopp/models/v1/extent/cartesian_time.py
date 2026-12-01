@@ -5,12 +5,12 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import UNSET, Meta, UnsetType
-
-from bopp.base import BoppStruct
+from msgspec import UNSET, Meta, Struct, UnsetType
 
 
-class CartesianTimeExtent(BoppStruct, tag_field="extent_type", tag="cartesian_time"):
+class CartesianTimeExtent(
+    Struct, forbid_unknown_fields=True, tag_field="extent_type", tag="cartesian_time"
+):
     """
     Spatiotemporal point coordinates in Cartesian space with timestamps.
     """

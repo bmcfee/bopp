@@ -5,14 +5,14 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import Meta
-
-from bopp.base import BoppStruct
+from msgspec import Meta, Struct
 
 type ValueItem = Annotated[int, Meta(ge=0)]
 
 
-class BeatPositionPayload(BoppStruct, tag_field="payload_type", tag="beat"):
+class BeatPositionPayload(
+    Struct, forbid_unknown_fields=True, tag_field="payload_type", tag="beat"
+):
     value: Annotated[
         list[ValueItem],
         Meta(

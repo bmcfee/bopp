@@ -867,3 +867,45 @@ def test_010_strictness_and_invariants():
     )
     assert len(ann_tag_only) == 2
 
+    # 8. ext.json is open (forbid_unknown_fields=False), object.json is closed
+    from bopp.models.v1.payload.ext import ExtensionPayload
+    from bopp.models.v1.payload.object import ObjectPayload
+
+    ext_decoded = msgspec.json.decode(
+        b'{"payload_type": "ext", "ext_schema": "https://example.com/x", "value": [1], "extra_meta": 42}',
+        type=ExtensionPayload,
+    )
+    assert ext_decoded.ext_schema == "https://example.com/x"
+    with pytest.raises(msgspec.ValidationError):
+        msgspec.json.decode(
+            b'{"payload_type": "object", "value": [{"free_key": 1}], "extra": 2}',
+            type=ObjectPayload,
+        )
+    obj_valid = msgspec.json.decode(
+        b'{"payload_type": "object", "value": [{"free_key": 1}]}',
+        type=ObjectPayload,
+    )
+    assert obj_valid.value == [{"free_key": 1}]
+
+    # 9. __len__ groupings fallback when payload/extent/confidence have no columns
+    ann_marker_grp = Annotation(
+        media_id="audio:mg",
+        bopp_version="1.0",
+        payload=MarkerPayload(description="cue"),
+        groupings=[Grouping(name="g", ids=[0, 1], disjoint=False, exhaustive=False)],
+    )
+    assert len(ann_marker_grp) == 2
+    ann_empty_grps = Annotation(
+        media_id="audio:eg",
+        bopp_version="1.0",
+        payload=MarkerPayload(description="cue"),
+        groupings=[],
+    )
+    assert len(ann_empty_grps) == 0
+
+    # 10. _repr_mimebundle_ excluding text/plain
+    bundle_no_text = pickup._repr_mimebundle_(exclude=["text/plain"])
+    assert "text/plain" not in bundle_no_text
+    assert "application/vnd.bopp+msgpack" in bundle_no_text
+
+

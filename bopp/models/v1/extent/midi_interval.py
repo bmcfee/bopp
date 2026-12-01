@@ -5,14 +5,14 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import UNSET, Meta, UnsetType
-
-from bopp.base import BoppStruct
+from msgspec import UNSET, Meta, Struct, UnsetType
 
 type DurationItem = Annotated[float, Meta(ge=0.0)]
 
 
-class MidiInterval(BoppStruct, tag_field="extent_type", tag="midi_interval"):
+class MidiInterval(
+    Struct, forbid_unknown_fields=True, tag_field="extent_type", tag="midi_interval"
+):
     tick: Annotated[
         list[float], Meta(description="Array of interval start times in MIDI ticks.")
     ]

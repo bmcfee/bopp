@@ -5,12 +5,12 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import Meta
-
-from bopp.base import BoppStruct
+from msgspec import Meta, Struct
 
 
-class LyricsPayload(BoppStruct, tag_field="payload_type", tag="lyrics"):
+class LyricsPayload(
+    Struct, forbid_unknown_fields=True, tag_field="payload_type", tag="lyrics"
+):
     value: Annotated[list[str], Meta(description="Open strings for lyrics annotations")]
     language: Annotated[
         str,

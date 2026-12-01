@@ -5,9 +5,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import Meta
-
-from bopp.base import BoppStruct
+from msgspec import Meta, Struct
 
 type ValueItem = Annotated[
     str,
@@ -17,7 +15,9 @@ type ValueItem = Annotated[
 ]
 
 
-class KeyModePayload(BoppStruct, tag_field="payload_type", tag="key_mode"):
+class KeyModePayload(
+    Struct, forbid_unknown_fields=True, tag_field="payload_type", tag="key_mode"
+):
     value: Annotated[
         list[ValueItem],
         Meta(description="Key and optional mode (major/minor or Greek modes)"),

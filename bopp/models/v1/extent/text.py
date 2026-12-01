@@ -5,14 +5,12 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import UNSET, Meta, UnsetType
-
-from bopp.base import BoppStruct
+from msgspec import UNSET, Meta, Struct, UnsetType
 
 type OffsetItem = Annotated[int, Meta(ge=0)]
 
 
-class Text(BoppStruct, tag_field="extent_type", tag="text"):
+class Text(Struct, forbid_unknown_fields=True, tag_field="extent_type", tag="text"):
     """
     Character point offsets in text.
     """

@@ -5,13 +5,11 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import Meta
-
-from bopp.base import BoppStruct
+from msgspec import Meta, Struct
 
 
 class CrowdSourcedAnnotationMetadata(
-    BoppStruct, tag_field="metadata_type", tag="crowd"
+    Struct, forbid_unknown_fields=True, tag_field="metadata_type", tag="crowd"
 ):
     """
     Metadata for annotations created by crowdsourcing.

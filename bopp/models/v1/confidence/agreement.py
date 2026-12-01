@@ -5,9 +5,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import UNSET, Meta, UnsetType
-
-from bopp.base import BoppStruct
+from msgspec import UNSET, Meta, Struct, UnsetType
 
 type ConfidenceItem = Annotated[float, Meta(ge=0.0, le=1.0)]
 
@@ -16,7 +14,7 @@ type NumAnnotator = Annotated[int, Meta(ge=1)]
 
 
 class ConfidenceByInterAnnotatorAgreement(
-    BoppStruct, tag_field="confidence_type", tag="agreement"
+    Struct, forbid_unknown_fields=True, tag_field="confidence_type", tag="agreement"
 ):
     confidence: Annotated[
         list[ConfidenceItem],

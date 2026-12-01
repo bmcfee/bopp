@@ -3,8 +3,10 @@
 
 from __future__ import annotations
 
-from bopp.base import BoppStruct
+from msgspec import Struct
 
 
-class MarkerPayload(BoppStruct, tag_field="payload_type", tag="marker"):
+class MarkerPayload(
+    Struct, forbid_unknown_fields=True, tag_field="payload_type", tag="marker"
+):
     description: str

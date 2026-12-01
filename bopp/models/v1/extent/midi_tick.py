@@ -5,12 +5,12 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from msgspec import UNSET, Meta, UnsetType
-
-from bopp.base import BoppStruct
+from msgspec import UNSET, Meta, Struct, UnsetType
 
 
-class MidiTicks(BoppStruct, tag_field="extent_type", tag="midi_tick"):
+class MidiTicks(
+    Struct, forbid_unknown_fields=True, tag_field="extent_type", tag="midi_tick"
+):
     tick: Annotated[list[float], Meta(description="An array of MIDI tick values.")]
     disjoint: Annotated[
         bool, Meta(description="Indicates whether all MIDI tick values are unique.")

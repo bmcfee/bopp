@@ -1576,3 +1576,27 @@ def test_evaluate_010_fixes():
     tempo_scores = evaluate(ref_tempo, est_tempo, task="tempo")
     assert np.isclose(tempo_scores["P-score"], 1.0)
 
+    # explicit ref_weight override & empty tempo validation
+    tempo_override = evaluate(ref_tempo, est_tempo, task="tempo", ref_weight=0.5)
+    assert "P-score" in tempo_override
+    empty_tempo = create(media_id="audio:tempo", payload_type="tempo", value=[])
+    with pytest.raises(BoppArgumentError, match="non-empty tempo values"):
+        evaluate(empty_tempo, est_tempo, task="tempo")
+
+    # 6. _normalize_key_label bare/major/ionian & _require_payload_tag / _eval_key errors
+    from bopp.evaluation import _normalize_key_label
+
+    assert _normalize_key_label("C") == "C major"
+    assert _normalize_key_label("C:major") == "C major"
+    assert _normalize_key_label("C:ionian") == "C major"
+    with pytest.raises(BoppArgumentError, match="requires 'key_mode' payload"):
+        evaluate(ref_tempo, est_key, task="key")
+    bad_key_len = create(
+        media_id="audio:key", payload_type="key_mode", value=["C:major", "G:major"]
+    )
+    with pytest.raises(BoppArgumentError, match="single key value for reference"):
+        evaluate(bad_key_len, est_key, task="key")
+    with pytest.raises(BoppArgumentError, match="single key value for estimate"):
+        evaluate(ref_key, bad_key_len, task="key")
+
+

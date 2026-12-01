@@ -1785,3 +1785,132 @@ def test_append_and_extend_010_fixes():
     with pytest.warns(UserWarning, match="exhaustive=True"):
         ann_text.append({"offset": 10, "length": 3, "value": "w2"})
 
+    # 6. Multi-axis (time_frequency_box) disjoint/exhaustive/grouping warnings in append & extend
+    ann_tf = bopp.create(
+        media_id="audio:tf",
+        payload_type="tag",
+        extent_type="time_frequency_box",
+        time=[0.0],
+        duration=[2.0],
+        freq_min=[100.0],
+        freq_max=[200.0],
+        value=["b1"],
+        disjoint=True,
+        exhaustive=True,
+        groupings=[{"name": "g", "ids": [0], "disjoint": True}],
+    )
+    with pytest.warns(UserWarning):
+        ann_tf.append(
+            {
+                "time": 1.0,
+                "duration": 1.0,
+                "freq_min": 150.0,
+                "freq_max": 250.0,
+                "value": "b2",
+                "g": 0,
+            }
+        )
+    with pytest.warns(UserWarning, match="uncovered gaps"):
+        ann_tf.append(
+            {
+                "time": 10.0,
+                "duration": 1.0,
+                "freq_min": 100.0,
+                "freq_max": 200.0,
+                "value": "b3",
+                "g": -1,
+            }
+        )
+    ann_tf_src = bopp.create(
+        media_id="audio:tf",
+        payload_type="tag",
+        extent_type="time_frequency_box",
+        time=[1.0],
+        duration=[1.0],
+        freq_min=[150.0],
+        freq_max=[250.0],
+        value=["b_src"],
+        disjoint=True,
+        exhaustive=True,
+        groupings=[{"name": "g", "ids": [0], "disjoint": True}],
+    )
+    with pytest.warns(UserWarning):
+        ann_tf.extend(ann_tf_src)
+
+    # 7. Point-extent grouping disjoint warning with -1 skipped in append & extend
+    ann_pt_grp = bopp.create(
+        media_id="audio:ptg",
+        payload_type="tag",
+        extent_type="time",
+        time=[0.0, 1.0],
+        value=["a", "b"],
+        disjoint=False,
+        groupings=[{"name": "g", "ids": [0, -1], "disjoint": True}],
+    )
+    with pytest.warns(UserWarning, match="violating disjoint=True"):
+        ann_pt_grp.append({"time": 0.0, "value": "c", "g": 0})
+    ann_pt_src = bopp.create(
+        media_id="audio:ptg",
+        payload_type="tag",
+        extent_type="time",
+        time=[0.2, 2.0, 0.0],
+        value=["d", "e", "f"],
+        groupings=[{"name": "g", "ids": [-1, 0, 0], "disjoint": True}],
+    )
+    with pytest.warns(UserWarning, match="violating disjoint=True"):
+        ann_pt_grp.extend(ann_pt_src)
+
+    # 8. Interval grouping disjoint warning with -1 ungrouped ID skipped
+    ann_int_grp = bopp.create(
+        media_id="audio:intg",
+        payload_type="tag",
+        extent_type="time_interval",
+        time=[0.0, 2.0],
+        duration=[1.0, 1.0],
+        value=["a", "b"],
+        disjoint=False,
+        groupings=[{"name": "g", "ids": [0, -1], "disjoint": True}],
+    )
+    ann_int_src = bopp.create(
+        media_id="audio:intg",
+        payload_type="tag",
+        extent_type="time_interval",
+        time=[0.2, 0.5],
+        duration=[1.0, 1.0],
+        value=["c", "d"],
+        groupings=[{"name": "g", "ids": [-1, 0], "disjoint": True}],
+    )
+    with pytest.warns(UserWarning, match="violating disjoint=True"):
+        ann_int_grp.extend(ann_int_src)
+
+    # 9. extend(canonical_df) with groupings & labels, plus inplace extend with confidence/no extent
+    ann_df_grp = bopp.create(
+        media_id="test:dfg",
+        payload_type="tag",
+        value=["a"],
+        confidence_type="likelihood",
+        confidence=[0.8],
+        groupings=[{"name": "sec", "ids": [0], "labels": {"intro": 0}}],
+    )
+    src_df_grp = bopp.create(
+        media_id="test:dfg",
+        payload_type="tag",
+        value=["b"],
+        confidence_type="likelihood",
+        confidence=[0.9],
+        groupings=[{"name": "sec", "ids": [0], "labels": {"intro": 0}}],
+    )
+    adf_grp = bopp.to_dataframe(src_df_grp, backend="polars")
+    ext_df_grp = ann_df_grp.extend(adf_grp.df, inplace=False)
+    assert ext_df_grp.payload.value == ["a", "b"]
+    assert ext_df_grp.groupings[0].ids == [0, 0]
+
+    # inplace=True on dict batch with confidence, groupings, and UNSET extent
+    ann_df_grp.extend(
+        [{"value": "c", "confidence": 0.95, "sec": "verse"}], inplace=True
+    )
+    assert ann_df_grp.payload.value == ["a", "c"]
+    assert ann_df_grp.confidence.confidence == [0.8, 0.95]
+    assert ann_df_grp.groupings[0].ids == [0, 1]
+
+

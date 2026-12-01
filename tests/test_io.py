@@ -1084,3 +1084,25 @@ def test_io_010_fixes(tmp_path):
     loaded_grp = load_bopp_csv(grp_csv, backend="pandas")
     assert loaded_grp.groupings[0].ids == [0, 1]
 
+    # 7. Frontmatter with blank '#' and bare lines, non-seekable stream without frontmatter, non-grouping 'group.' column
+    from bopp.io import _build_csv_converters
+
+    assert _build_csv_converters("group.foo,other_col\n", "1.0") == {}
+
+    csv_fm_misc = (
+        "# ---\n"
+        "#\n"
+        'bopp_version = "1.0"\n'
+        '# media_id = "track:misc_fm"\n'
+        "# ---\n"
+        "payload:tag:value\n"
+        "ok\n"
+    )
+    loaded_misc = load_bopp_csv(io.StringIO(csv_fm_misc), validate_id=False)
+    assert loaded_misc.media_id == "track:misc_fm"
+
+    csv_no_fm = "payload:tag:value,extent:time:time\nx,0.2\n"
+    with pytest.raises(BoppValidationError, match="media_id"):
+        load_bopp_csv(_SeekableFalseStream(csv_no_fm), validate_id=False)
+
+

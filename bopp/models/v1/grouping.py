@@ -10,7 +10,7 @@ from msgspec import UNSET, Meta, UnsetType
 from ...base import GroupingBase
 
 
-class Grouping(GroupingBase):
+class Grouping(GroupingBase, forbid_unknown_fields=True):
     name: Annotated[str, Meta(description="Name of the grouping layer")]
     ids: Annotated[
         list[int],
