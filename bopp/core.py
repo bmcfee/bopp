@@ -597,8 +597,7 @@ def create(
             ) from err
 
     metadata_obj = metadata
-    if metadata_type is not None:
-        assert metadata_cls is not None
+    if metadata_type is not None and metadata_cls is not None:
         if metadata is not msgspec.UNSET and metadata is not None:
             if isinstance(metadata, dict):
                 meta_dict = dict(metadata)
@@ -1286,8 +1285,12 @@ def extend(
                             f"Scalar confidence field '{fname}' mismatch: {v1!r} != {v2!r}."
                         )
 
-        if e1 is not None and e1 is not msgspec.UNSET:
-            assert e2 is not None
+        if (
+            e1 is not None
+            and e1 is not msgspec.UNSET
+            and e2 is not None
+            and e2 is not msgspec.UNSET
+        ):
             if t1 == "time_uniform":
                 if e1.sampling_period != e2.sampling_period:
                     raise BoppArgumentError(
