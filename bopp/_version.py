@@ -5,7 +5,7 @@ from typing import Final
 
 from .exceptions import BoppRegistryError
 
-__version__ = "0.1.0"
+__version__ = "0.1.0rc0"
 
 DEFAULT_SCHEMA_VERSION: Final[str] = "1.0"
 
