@@ -1115,4 +1115,65 @@ def test_io_010_fixes(tmp_path):
         load_bopp_csv(io.StringIO(csv_bad_toml))
 
 
+def test_audit_io_fixes():
+    ann = create(
+        media_id="track:io_audit",
+        payload_type="tag",
+        extent_type="time",
+        time=[0.0],
+        value=["a"],
+    )
 
+    # 1. BinaryIO passed to save_bopp_csv -> BoppIOError
+    with pytest.raises(BoppIOError, match="text"):
+        save_bopp_csv(ann, io.BytesIO())  # type: ignore[arg-type]
+
+    # 2. Unencodable sandbox object -> BoppIOError on JSON/MsgPack save
+    ann_bad_sb = create(
+        media_id="track:io_bad_sb",
+        payload_type="tag",
+        value=["a"],
+        generate_id=False,
+    )
+    ann_bad_sb.sandbox = {"bad": object()}
+    with pytest.raises(BoppIOError, match="Failed to encode"):
+        save_bopp_json(ann_bad_sb, io.StringIO(), validate_id=False, generate_id=False)
+    with pytest.raises(BoppIOError, match="Failed to encode"):
+        save_bopp_msgpack(
+            ann_bad_sb, io.BytesIO(), validate_id=False, generate_id=False
+        )
+
+    # 3. Malformed CSV raises BoppIOError (polars & pandas); invalid schema raises BoppValidationError
+    bad_csv_parse = (
+        "# ---\n"
+        '# bopp_version = "1.0"\n'
+        '# media_id = "track:bad_csv"\n'
+        "# ---\n"
+        "extent:time:time,payload:tag:value\n"
+        "not_a_float,a\n"
+    )
+    with pytest.raises(BoppIOError, match="Failed to parse CSV"):
+        load_bopp_csv(io.StringIO(bad_csv_parse), backend="polars", validate_id=False)
+
+    bad_csv_quotes = (
+        "# ---\n"
+        '# bopp_version = "1.0"\n'
+        '# media_id = "track:bad_csv_pd"\n'
+        "# ---\n"
+        "extent:time:time,payload:tag:value\n"
+        "0.0,a\n"
+        "1.0,b,extra1,extra2\n"
+    )
+    with pytest.raises(BoppIOError, match="Failed to parse CSV"):
+        load_bopp_csv(io.StringIO(bad_csv_quotes), backend="pandas", validate_id=False)
+
+    bad_csv_schema = (
+        "# ---\n"
+        '# bopp_version = "1.0"\n'
+        '# media_id = "track:bad_chord"\n'
+        "# ---\n"
+        "payload:chord:value\n"
+        "NOT_A_CHORD\n"
+    )
+    with pytest.raises(BoppValidationError, match="Validation failed"):
+        load_bopp_csv(io.StringIO(bad_csv_schema), validate_id=False)

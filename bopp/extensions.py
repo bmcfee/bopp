@@ -107,7 +107,10 @@ class ExtensionRegistry(MutableMapping[str, type[Any]]):
         if name not in self._conflicts:
             initial_entry = self._raw_entries.get(name)
             self._conflicts[name] = [initial_entry] if initial_entry is not None else []
-        self._conflicts[name].append(conflicting_entry)
+        new_val = getattr(conflicting_entry, "value", conflicting_entry)
+        existing_vals = [getattr(e, "value", e) for e in self._conflicts[name]]
+        if new_val not in existing_vals:
+            self._conflicts[name].append(conflicting_entry)
 
     def __getitem__(self, key: str) -> type[Any]:
         if key in self._conflicts:
@@ -153,6 +156,13 @@ class ExtensionRegistry(MutableMapping[str, type[Any]]):
         return resolved_type
 
     def __setitem__(self, key: str, value: type[Any]) -> None:
+        if not (
+            isinstance(value, (type, types.UnionType))
+            or get_origin(value) is not None
+        ):
+            raise TypeError(
+                f"Extension for '{key}' must be a type, got {type(value).__name__}"
+            )
         self._raw_entries[key] = value
         self._resolved[key] = value
         self._conflicts.pop(key, None)

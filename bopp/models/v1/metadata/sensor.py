@@ -18,5 +18,5 @@ class SensorAnnotationMetadata(
     device: Annotated[str, Meta(description="A unique identifier for the sensor.")]
     settings: Annotated[
         dict[str, Any],
-        Meta(description="A object containing the settings of the device."),
+        Meta(description="An object containing the settings of the device."),
     ]

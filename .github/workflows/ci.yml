@@ -124,3 +124,47 @@ jobs:
           fail_ci_if_error: true
           verbose: true
           name: codecov-umbrella
+
+  test-core-only:
+    name: Core dependencies only (no pandas/pyarrow)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Micromamba
+        uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3
+        with:
+          environment-name: test-core
+          condarc: |
+            channels:
+              - conda-forge
+          create-args: >-
+            python=3.13
+          cache-downloads: true
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: "pyproject.toml"
+
+      - name: Install bopp (core only) and pytest
+        run: |
+          uv pip install --prefix "$CONDA_PREFIX" -e . pytest
+
+      - name: Verify optional dataframe dependencies are absent
+        run: |
+          python -c "import importlib.util; assert importlib.util.find_spec('pandas') is None; assert importlib.util.find_spec('pyarrow') is None"
+
+      - name: Run core tests and doctests without optional dataframe dependencies
+        run: |
+          pytest -o addopts="" -p no:cov \
+            --ignore=tests/benchmark.py \
+            --ignore=tests/test_append_extend.py \
+            --ignore=tests/test_io.py \
+            --ignore=tests/test_util.py
+          pytest --doctest-modules bopp -o addopts="" -p no:cov
+          python -c "import io, bopp; ann = bopp.create(media_id='track:1', payload_type='tag', extent_type='time_interval', time=[0.0, 1.0], duration=[1.0, 1.0], value=['a', 'b'], disjoint=True, exhaustive=True); df, hdr = bopp.to_dataframe(ann); assert bopp.from_dataframe(df, hdr).id == ann.id; buf = io.StringIO(); bopp.save_bopp_csv(ann, buf); buf.seek(0); assert bopp.load_bopp_csv(buf).id == ann.id"

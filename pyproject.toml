@@ -148,6 +148,21 @@ pytest tests/benchmark.py \
 python scripts/bench_to_md.py
 """
 
+[tool.hatch.build.targets.sdist]
+exclude = [
+    "/examples",
+    "/_site",
+    "/docs/_build",
+    "/docs/_static",
+    "/docs/api/generated",
+    "**/.*",
+    "**/.mypy_cache/**",
+    "**/.ruff_cache/**",
+    "**/.benchmarks/**",
+    "**/.coverage",
+    "/benchmark.json",
+]
+
 [tool.hatch.build.targets.wheel]
 packages = ["bopp"]
 force-include = { "bopp/py.typed" = "bopp/py.typed" }

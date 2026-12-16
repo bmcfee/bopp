@@ -66,3 +66,20 @@ def test_validate_schema_references_broken(tmp_path: Path):
     errors = validate_schema_references(bad_dir)
     assert len(errors) == 1
     assert "non_existent.json not found" in errors[0]
+
+
+def test_html_escaping_and_v1_quick_usage(tmp_path: Path):
+    from scripts.build_schema_site import (
+        generate_root_index_html,
+        generate_version_index_html,
+    )
+
+    html_out = generate_version_index_html(
+        "v1<tag>",
+        [{"path": "a.json", "title": "A <B> & C", "description": 'Desc "quoted"'}],
+    )
+    assert "A &lt;B&gt; &amp; C" in html_out
+    assert "v1&lt;tag&gt;" in html_out
+
+    root_out = generate_root_index_html(["v1"], "v1")
+    assert "https://bmcfee.github.io/bopp/v1/annotation.json" in root_out
