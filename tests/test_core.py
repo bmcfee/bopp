@@ -967,7 +967,10 @@ def test_audit_core_and_readme_fixes():
                 "algorithm", algorithm_id="a", version="1", parameters={"k": [1, bad]}
             )
         with pytest.raises(BoppValidationError, match="Non-finite float"):
-            validate({"time": [bad], "disjoint": False, "exhaustive": False}, bopp.get_extent_class("time"))
+            validate(
+                {"time": [bad], "disjoint": False, "exhaustive": False},
+                bopp.get_extent_class("time"),
+            )
 
     # Huge finite floats whose sum overflows to inf still pass finite check; adding real inf fails
     huge_ok = create(
@@ -1074,6 +1077,3 @@ def test_audit_core_and_readme_fixes():
     for match in json_blocks:
         loaded = bopp.load_bopp_json(match.group(1).encode("utf-8"))
         assert validate(loaded) is True
-
-
-

@@ -969,4 +969,3 @@ def test_audit_util_fixes():
         value=["start", "end"],
     )
     assert bopp.is_exhaustive(txt_gap) is False
-

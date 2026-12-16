@@ -83,4 +83,3 @@ def test_html_escaping_and_v1_quick_usage(tmp_path: Path):
 
     root_out = generate_root_index_html(["v1"], "v1")
     assert "https://bmcfee.github.io/bopp/v1/annotation.json" in root_out
-

@@ -1177,7 +1177,3 @@ def test_audit_io_fixes():
     )
     with pytest.raises(BoppValidationError, match="Validation failed"):
         load_bopp_csv(io.StringIO(bad_csv_schema), validate_id=False)
-
-
-
-

@@ -574,4 +574,3 @@ def test_audit_extensions_fixes():
             assert len(REGISTRY._conflicts["dup.conflict"]) == 2
     finally:
         reset_extensions()
-

@@ -1730,6 +1730,3 @@ def test_audit_evaluation_fixes():
     )
     mp_scores = evaluate(mp_ref, mp_ref, task="multipitch")
     assert np.isclose(mp_scores["Accuracy"], 1.0)
-
-
-

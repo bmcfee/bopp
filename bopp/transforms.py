@@ -1540,7 +1540,7 @@ def to_times(
         )
 
     if sample_rate is not None:
-        if type(sample_rate) not in (int, float) or type(sample_rate) is bool:
+        if type(sample_rate) not in (int, float):
             raise BoppArgumentError(
                 f"sample_rate must be a positive number, got {type(sample_rate).__name__}."
             )

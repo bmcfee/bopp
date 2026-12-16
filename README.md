@@ -352,18 +352,23 @@ The chord example above serializes to CSV as follows:
 
 ```
 # ---
-# media_id = "mbid:c8b417c8-04fb-4972-aeaf-161b4742a08d"
 # bopp_version = "1.0"
-# 
+# media_id = "mbid:c8b417c8-04fb-4972-aeaf-161b4742a08d"
+# id = "9f27ef27-de57-5cd3-a293-01ed9b8de1aa"
+#
+# [extent]
+# disjoint = true
+# exhaustive = true
+#
 # [metadata]
 # metadata_type = "algorithm"
 # algorithm_id = "CREMA"
 # version = "a4c7d57.0"
-# 
+#
 # [metadata.parameters]
 # ---
-extent:time_interval:time,extent:time_interval:duration,payload:chord:value,confidence:likelihood:confidence
-0.0,1.5,C:maj,0.65
-1.5,3.0,F:min7,0.32
-4.5,1.5,G:7,0.77
+"payload:chord:value","extent:time_interval:time","extent:time_interval:duration","confidence:likelihood:confidence"
+"C:maj",0.0,1.5,0.65
+"F:min7",1.5,3.0,0.32
+"G:7",4.5,1.5,0.77
 ```

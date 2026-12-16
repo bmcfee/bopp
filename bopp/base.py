@@ -46,7 +46,12 @@ def _check_finite_floats(value: Any, path: str = "$") -> None:
                 pass
         for idx, item in enumerate(value):
             item_type = type(item)
-            if item_type is str or item_type is int or item_type is bool or item is None:
+            if (
+                item_type is str
+                or item_type is int
+                or item_type is bool
+                or item is None
+            ):
                 continue
             if isinstance(item, float):
                 if not math.isfinite(item):

@@ -5011,6 +5011,3 @@ def test_audit_transforms_fixes():
     m_u = union(m1, m2)
     assert len(m_u) == 2
     assert m_u.groupings[0].ids == [0, 0]
-
-
-
