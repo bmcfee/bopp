@@ -1658,7 +1658,7 @@ def test_audit_evaluation_fixes():
     chord_scores = evaluate(ref_chord, est_chord_unsorted, task="chord")
     assert np.isclose(chord_scores["majmin"], 1.0)
 
-    # 2. _extract_labels returns [] for 1-element point / time_uniform extents
+    # 2. _extract_labels and _extract_intervals handle <2 observations and unsupported extents/fields
     one_pt = create(
         media_id="audio:one",
         payload_type="tag",
@@ -1667,6 +1667,10 @@ def test_audit_evaluation_fixes():
         value=["a"],
     )
     assert _extract_labels(one_pt) == []
+    assert _extract_intervals(one_pt).shape == (0, 2)
+    with pytest.raises(BoppArgumentError, match="has no field 'missing'"):
+        _extract_labels(one_pt, field_name="missing")
+
     one_tu = create(
         media_id="audio:one_tu",
         payload_type="tag",
@@ -1676,6 +1680,19 @@ def test_audit_evaluation_fixes():
         value=["a"],
     )
     assert _extract_labels(one_tu) == []
+    assert _extract_intervals(one_tu).shape == (0, 2)
+
+    non_temporal = create(
+        media_id="doc:nt",
+        payload_type="tag",
+        extent_type="text",
+        offset=[0, 5],
+        value=["a", "b"],
+    )
+    with pytest.raises(BoppArgumentError, match="Cannot extract event timestamps"):
+        _extract_events(non_temporal)
+    with pytest.raises(BoppArgumentError, match="Cannot extract intervals"):
+        _extract_intervals(non_temporal)
 
     # 3. Transcription requires temporal interval extents (rejects point extents)
     tx_point = create(

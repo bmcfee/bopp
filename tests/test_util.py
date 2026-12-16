@@ -933,7 +933,7 @@ def test_audit_util_fixes():
     )
     assert bopp.is_exhaustive(large_covered) is True
 
-    # 6. Spatiotemporal intervals reject duplicate zero-duration intervals at same point
+    # 6. Spatiotemporal intervals reject duplicate zero-duration intervals and allow non-overlapping ones
     ct_dup_zero = create(
         media_id="space:dup",
         payload_type="tag",
@@ -946,6 +946,19 @@ def test_audit_util_fixes():
         value=["a", "b"],
     )
     assert bopp.is_disjoint(ct_dup_zero) is False
+
+    ct_disjoint = create(
+        media_id="space:ok",
+        payload_type="tag",
+        extent_type="cartesian_time_interval",
+        time=[0.0, 2.0],
+        duration=[1.0, 1.0],
+        x=[0.0, 0.0],
+        y=[0.0, 0.0],
+        z=[0.0, 0.0],
+        value=["a", "b"],
+    )
+    assert bopp.is_disjoint(ct_disjoint) is True
 
     # 7. O(N) text exhaustiveness on huge range returns False immediately
     txt_gap = create(

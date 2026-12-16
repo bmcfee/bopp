@@ -1246,10 +1246,7 @@ def extend(
             for facet_name in ("payload", "extent", "confidence"):
                 f_obj = getattr(annotation, facet_name, None)
                 if f_obj is not None and f_obj is not msgspec.UNSET:
-                    f_attrs: dict[str, Any] = {}
-                    f_tag = _get_tag(f_obj)
-                    if f_tag is not None:
-                        f_attrs[f"{facet_name}_type"] = f_tag
+                    f_attrs: dict[str, Any] = {f"{facet_name}_type": _get_tag(f_obj)}
                     for fname in f_obj.__struct_fields__:
                         val = getattr(f_obj, fname)
                         if (
@@ -1258,8 +1255,7 @@ def extend(
                             and not isinstance(val, list)
                         ):
                             f_attrs[fname] = msgspec.to_builtins(val)
-                    if f_attrs:
-                        compat_header[facet_name] = f_attrs
+                    compat_header[facet_name] = f_attrs
             raw_g = getattr(annotation, "groupings", None)
             if raw_g not in (None, msgspec.UNSET):
                 compat_header["groupings"] = [
