@@ -21,5 +21,5 @@ class AlgorithmAnnotationMetadata(
     version: Annotated[str, Meta(description="The version number of the algorithm.")]
     parameters: Annotated[
         dict[str, Any],
-        Meta(description="A object containing the parameters used by the algorithm."),
+        Meta(description="An object containing the parameters used by the algorithm."),
     ]

@@ -14,7 +14,7 @@
         },
         "settings": {
             "type": "object",
-            "description": "A object containing the settings of the device."
+            "description": "An object containing the settings of the device."
         }
     },
     "required": [

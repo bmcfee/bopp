@@ -8,6 +8,8 @@ Extensions in `bopp` leverage the core `"ext"` payload type (`ExtensionPayload`)
 * **`ext_schema`**: A unique string URI identifying the target schema definition (e.g., `"org.example.drums:v1"`).
 * **`value`**: An array of observation items. In the initial decode pass, items can be generic dictionaries or primitives, which are subsequently validated and converted against a registered schema type during resolution.
 
+> **Note on Additional Top-Level Properties:** The `payload/ext.json` JSON Schema intentionally permits additional top-level properties on extension payload objects for cross-language extensibility. However, `bopp`'s Python `ExtensionPayload` struct only declares `payload_type`, `ext_schema`, and `value`, so undeclared top-level keys on the payload object are discarded during `msgspec` decoding. Extension authors targeting `bopp` should place custom per-observation data inside `value` items (or annotation-level data in `sandbox`) to preserve lossless round-trips and canonical UUIDv5 annotation IDs.
+
 ## Registration and Lazy Loading
 
 Extensions register their types with Python's standard packaging entry point mechanism under the group name **`bopp_extension`**.

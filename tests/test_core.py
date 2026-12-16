@@ -937,3 +937,143 @@ def test_010_strictness_and_invariants():
         validate(bad_freq_types)
 
 
+def test_audit_core_and_readme_fixes():
+    import re
+    from pathlib import Path
+
+    import bopp
+
+    # 1. Non-finite floats rejected globally (extent, payload, metadata, sandbox, tuples, dicts)
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(BoppValidationError, match="Non-finite float"):
+            create(
+                media_id="track:nf",
+                payload_type="tag",
+                extent_type="time",
+                time=[bad],
+                value=["a"],
+            )
+        with pytest.raises(BoppValidationError, match="Non-finite float"):
+            create(
+                media_id="track:nf",
+                payload_type="mood_thayer",
+                valence=[bad],
+                arousal=[0.0],
+            )
+        with pytest.raises(BoppValidationError, match="Non-finite float"):
+            bopp.create_sandbox(x=bad)
+        with pytest.raises(BoppValidationError, match="Non-finite float"):
+            bopp.create_metadata(
+                "algorithm", algorithm_id="a", version="1", parameters={"k": [1, bad]}
+            )
+        with pytest.raises(BoppValidationError, match="Non-finite float"):
+            validate({"time": [bad], "disjoint": False, "exhaustive": False}, bopp.get_extent_class("time"))
+
+    # Huge finite floats whose sum overflows to inf still pass finite check; adding real inf fails
+    huge_ok = create(
+        media_id="track:huge",
+        payload_type="tag",
+        extent_type="time",
+        time=[1e308, 1e308],
+        value=["a", "b"],
+    )
+    assert validate(huge_ok) is True
+    with pytest.raises(BoppValidationError, match="Non-finite float"):
+        create(
+            media_id="track:huge_inf",
+            payload_type="tag",
+            extent_type="time",
+            time=[1e308, 1e308, float("inf")],
+            value=["a", "b", "c"],
+        )
+
+    # Nested tuple and mixed list with non-finite float inside sandbox
+    with pytest.raises(BoppValidationError, match="Non-finite float"):
+        bopp.create_sandbox(nested=(1, float("nan")))
+    with pytest.raises(BoppValidationError, match="Non-finite float"):
+        bopp.create_sandbox(mixed=[1, {"bad": float("nan")}])
+
+    # 2. create_grouping enforces msgspec schema validation
+    with pytest.raises(BoppValidationError, match="Failed to create Grouping"):
+        bopp.create_grouping("bad", ids=[0], labels={"a": "not_an_int"})  # type: ignore[dict-item]
+
+    # 3. append(inplace=True, validate=False) does not mutate grouping labels on error
+    a_mut = create(
+        media_id="track:mut",
+        payload_type="tag",
+        extent_type="time",
+        time=[0.0],
+        value=["a"],
+        grouping=bopp.create_grouping("sec", ids=[0], labels={"intro": 0}),
+        min_time=0.0,
+        max_time=10.0,
+    )
+    with pytest.raises(TypeError):
+        a_mut.append(time="bad", value="b", sec="new_label", inplace=True)
+    assert a_mut.groupings[0].labels == {"intro": 0}
+    assert a_mut.groupings[0].ids == [0]
+
+    # 4. extend on MarkerPayload updates bounds, records count, and accepts DataFrames
+    m1 = create(
+        media_id="track:mk",
+        payload_type="marker",
+        description="onset",
+        extent_type="time",
+        time=[1.0],
+        max_time=1.5,
+    )
+    m2 = create(
+        media_id="track:mk",
+        payload_type="marker",
+        description="onset",
+        extent_type="time",
+        time=[5.0],
+    )
+    m3 = bopp.extend(m1, m2, update_bounds=True, validate=True)
+    assert m3.extent.time == [1.0, 5.0]
+    assert m3.extent.max_time == 5.0
+    assert m3.metadata.parameters == {"count": 1}
+
+    m3_seq = bopp.extend(m1, [{"time": 2.0}], validate=True)
+    assert m3_seq.extent.time == [1.0, 2.0]
+
+    df2 = bopp.to_dataframe(m2).df
+    m4 = bopp.extend(m1, df2, update_bounds=True)
+    assert m4.extent.time == [1.0, 5.0]
+    assert m4.extent.max_time == 5.0
+
+    # 5. extend(ann, ann) deduplicates parent IDs and warns when extending with ID-less annotation
+    a_dup = create(
+        media_id="track:dup",
+        payload_type="tag",
+        extent_type="time",
+        time=[1.0],
+        value=["a"],
+    )
+    a_dup2 = bopp.extend(a_dup, a_dup)
+    assert a_dup2.parents == [a_dup.id]
+
+    a_noid = create(
+        media_id="track:dup",
+        payload_type="tag",
+        extent_type="time",
+        time=[2.0],
+        value=["b"],
+        generate_id=False,
+    )
+    with pytest.warns(UserWarning, match="Extending with an annotation with no ID"):
+        a_ext_noid = bopp.extend(a_dup, a_noid)
+    assert a_ext_noid.parents == [a_dup.id]
+
+    # 6. All JSON examples in README.md are valid BOPP annotations
+    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(
+        encoding="utf-8"
+    )
+    json_blocks = list(re.finditer(r"```json\n(.*?)\n```", readme, re.DOTALL))
+    assert len(json_blocks) >= 6
+    for match in json_blocks:
+        loaded = bopp.load_bopp_json(match.group(1).encode("utf-8"))
+        assert validate(loaded) is True
+
+
+

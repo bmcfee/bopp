@@ -88,12 +88,7 @@ def _extract_events(ann: BoppBase) -> Any:
     ):
         return np.asarray(extent.time, dtype=np.float64)
     if tag == "time_uniform":
-        payload = getattr(ann, "payload", None)
-        n_obs = (
-            len(getattr(payload, "value", []))
-            if payload not in (None, msgspec.UNSET)
-            else 0
-        )
+        n_obs = len(ann)
         return (
             extent.start_time
             + np.arange(n_obs, dtype=np.float64) * extent.sampling_period
@@ -123,17 +118,12 @@ def _extract_intervals(ann: BoppBase) -> Any:
             return np.empty((0, 2), dtype=np.float64)
         return np.column_stack([starts, starts + durations])
     if tag in ("time", "spherical_time", "cartesian_time"):
-        times = np.asarray(extent.time, dtype=np.float64)
+        times = np.sort(np.asarray(extent.time, dtype=np.float64))
         if len(times) < 2:
             return np.empty((0, 2), dtype=np.float64)
         return np.column_stack([times[:-1], times[1:]])
     if tag == "time_uniform":
-        payload = getattr(ann, "payload", None)
-        n_obs = (
-            len(getattr(payload, "value", []))
-            if payload not in (None, msgspec.UNSET)
-            else 0
-        )
+        n_obs = len(ann)
         if n_obs < 2:
             return np.empty((0, 2), dtype=np.float64)
         times = (
@@ -161,11 +151,16 @@ def _extract_labels(ann: BoppBase, field_name: str = "value") -> list[Any]:
     if raw_labels is None:
         raise BoppArgumentError(f"Payload has no field '{field_name}'.")
 
-    if (
-        extent_tag in ("time", "spherical_time", "cartesian_time", "time_uniform")
-        and len(raw_labels) > 1
-    ):
-        # Inferred consecutive intervals [t[i], t[i+1]] pair with raw_labels[:-1]
+    if extent_tag in ("time", "spherical_time", "cartesian_time"):
+        if len(raw_labels) < 2:
+            return []
+        times = np.asarray(extent.time, dtype=np.float64)  # type: ignore[union-attr]
+        order = np.argsort(times, kind="mergesort")
+        return [raw_labels[i] for i in order[:-1]]
+
+    if extent_tag == "time_uniform":
+        if len(raw_labels) < 2:
+            return []
         return list(raw_labels[:-1])
 
     return list(raw_labels)
@@ -482,7 +477,25 @@ def _eval_hierarchy(ref: BoppBase, est: BoppBase, **kwargs: Any) -> dict[str, An
     )
 
 
+def _validate_transcription_extent(ann: BoppBase, role: str) -> None:
+    """Validate that an annotation uses a temporal interval extent for transcription."""
+    extent = getattr(ann, "extent", None)
+    extent_tag = _get_tag(extent) if extent not in (None, msgspec.UNSET) else None
+    if extent_tag not in (
+        "time_interval",
+        "spherical_time_interval",
+        "cartesian_time_interval",
+    ):
+        raise BoppArgumentError(
+            f"Transcription evaluation requires a temporal interval extent "
+            f"('time_interval', 'spherical_time_interval', or 'cartesian_time_interval') "
+            f"for {role}, found '{extent_tag}'."
+        )
+
+
 def _eval_transcription(ref: BoppBase, est: BoppBase, **kwargs: Any) -> dict[str, Any]:
+    _validate_transcription_extent(ref, "reference")
+    _validate_transcription_extent(est, "estimate")
     ref_intervals = _extract_intervals(ref)
     est_intervals = _extract_intervals(est)
     ref_pitches = _extract_note_pitches_in_hz(ref)
@@ -706,17 +719,22 @@ def _extract_multipitch_series(ann: BoppBase, role: str) -> tuple[Any, list[Any]
             f"Voicing array length ({len(voiced_flags)}) does not match frequencies length ({len(raw_freqs)}) for {role}."
         )
 
-    unique_times = np.unique(raw_times)
-    active_mask = voiced_flags & (raw_freqs > 0)
+    order = np.argsort(raw_times, kind="mergesort")
+    sorted_times = raw_times[order]
+    sorted_freqs = raw_freqs[order]
+    sorted_active = voiced_flags[order] & (sorted_freqs > 0)
 
+    unique_times, split_starts = np.unique(sorted_times, return_index=True)
     freqs_list: list[Any] = []
-    for t in unique_times:
-        t_mask = (raw_times == t) & active_mask
-        t_freqs = raw_freqs[t_mask]
+    n_groups = len(split_starts)
+    for idx in range(n_groups):
+        start = split_starts[idx]
+        end = split_starts[idx + 1] if idx + 1 < n_groups else len(sorted_times)
+        t_freqs = sorted_freqs[start:end][sorted_active[start:end]]
         if len(t_freqs) == 0:
             freqs_list.append(np.empty(0, dtype=np.float64))
         else:
-            freqs_list.append(np.sort(np.unique(t_freqs)))
+            freqs_list.append(np.unique(t_freqs))
 
     return unique_times, freqs_list
 

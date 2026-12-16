@@ -1635,3 +1635,84 @@ def test_evaluate_010_fixes():
         evaluate(ref_key, bad_key_len, task="key")
 
 
+def test_audit_evaluation_fixes():
+    from bopp.evaluation import _extract_events, _extract_intervals, _extract_labels
+
+    # 1. Unsorted point extent for chord evaluation sorts chronologically before forming intervals
+    ref_chord = create(
+        media_id="audio:chord_pt",
+        payload_type="chord",
+        extent_type="time",
+        time=[0.0, 1.0, 2.0],
+        value=["G:maj", "F:maj", "C:maj"],
+        disjoint=True,
+    )
+    est_chord_unsorted = create(
+        media_id="audio:chord_pt",
+        payload_type="chord",
+        extent_type="time",
+        time=[2.0, 0.0, 1.0],
+        value=["C:maj", "G:maj", "F:maj"],
+        disjoint=True,
+    )
+    chord_scores = evaluate(ref_chord, est_chord_unsorted, task="chord")
+    assert np.isclose(chord_scores["majmin"], 1.0)
+
+    # 2. _extract_labels returns [] for 1-element point / time_uniform extents
+    one_pt = create(
+        media_id="audio:one",
+        payload_type="tag",
+        extent_type="time",
+        time=[0.5],
+        value=["a"],
+    )
+    assert _extract_labels(one_pt) == []
+    one_tu = create(
+        media_id="audio:one_tu",
+        payload_type="tag",
+        extent_type="time_uniform",
+        start_time=0.0,
+        sampling_period=0.5,
+        value=["a"],
+    )
+    assert _extract_labels(one_tu) == []
+
+    # 3. Transcription requires temporal interval extents (rejects point extents)
+    tx_point = create(
+        media_id="audio:tx_pt",
+        payload_type="note_midi",
+        extent_type="time",
+        time=[0.0, 1.0],
+        value=[60.0, 64.0],
+    )
+    with pytest.raises(BoppArgumentError, match="requires a temporal interval extent"):
+        evaluate(tx_point, tx_point, task="transcription")
+
+    # 4. _extract_events and _extract_intervals handle time_uniform with MarkerPayload + grouping
+    tu_marker = create(
+        media_id="audio:tu_mk",
+        payload_type="marker",
+        description="frame",
+        extent_type="time_uniform",
+        start_time=0.0,
+        sampling_period=0.5,
+        groupings=[{"name": "g", "ids": [0, 0, 0]}],
+    )
+    assert np.allclose(_extract_events(tu_marker), [0.0, 0.5, 1.0])
+    assert np.allclose(_extract_intervals(tu_marker), [[0.0, 0.5], [0.5, 1.0]])
+
+    # 5. Optimized multipitch handles unsorted times, duplicate freqs, and unvoiced frames
+    mp_ref = create(
+        media_id="audio:mp",
+        payload_type="frequency_hz",
+        extent_type="time",
+        time=[0.2, 0.0, 0.0, 0.1, 0.0],
+        value=[0.0, 440.0, 220.0, 330.0, 440.0],
+        voiced=[False, True, True, True, True],
+        disjoint=False,
+    )
+    mp_scores = evaluate(mp_ref, mp_ref, task="multipitch")
+    assert np.isclose(mp_scores["Accuracy"], 1.0)
+
+
+

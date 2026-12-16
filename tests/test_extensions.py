@@ -545,3 +545,33 @@ def test_resolved_extension_csv_roundtrip(tmp_path):
         assert compute_annotation_id(reloaded) == ann.id
     finally:
         del exts["org.test.custom"]
+
+
+def test_audit_extensions_fixes():
+    # 1. __setitem__ validates value is a type/union
+    reg = ExtensionRegistry()
+    with pytest.raises(TypeError, match="must be a type"):
+        reg["bad"] = "not_a_type"  # type: ignore[assignment]
+
+    # 2. Repeated update_extensions does not duplicate conflict entries
+    ep1 = SimpleNamespace(
+        name="dup.conflict", value="pkg_a:SchemaA", load=lambda: object
+    )
+    ep2 = SimpleNamespace(
+        name="dup.conflict", value="pkg_b:SchemaB", load=lambda: object
+    )
+    try:
+        reset_extensions()
+        with patch(
+            "bopp.extensions.importlib.metadata.entry_points",
+            return_value=[ep1, ep2],
+        ):
+            REGISTRY.clear()
+            with pytest.warns(UserWarning, match="Conflict for extension"):
+                update_extensions()
+            with pytest.warns(UserWarning, match="Conflict for extension"):
+                update_extensions()
+            assert len(REGISTRY._conflicts["dup.conflict"]) == 2
+    finally:
+        reset_extensions()
+

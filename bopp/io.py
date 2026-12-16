@@ -436,7 +436,12 @@ def save_bopp_csv(
 
     with _open_or_yield_write(target, binary=False) as f:  # type: ignore[attr-defined]
         # 3. Write the header
-        f.writelines(frontmatter)
+        try:
+            f.writelines(frontmatter)
+        except TypeError as err:
+            raise BoppIOError(
+                "save_bopp_csv requires a text file path or TextIO stream, not a binary stream."
+            ) from err
 
         # 4. Hand the open file pointer to Pandas/Polars
         if isinstance(df, pl.DataFrame):
@@ -456,7 +461,10 @@ def _save_msgspec_encoded(
     _prepare_annotation_for_save(
         annotation, validate_id=validate_id, generate_id=generate_id
     )
-    encoded_data = codec.encode(annotation)
+    try:
+        encoded_data = codec.encode(annotation)
+    except (msgspec.EncodeError, TypeError) as err:
+        raise BoppIOError(f"Failed to encode BOPP data: {err}") from err
 
     with _open_or_yield_write(target, binary=True) as f:  # type: ignore[attr-defined]
         try:
@@ -722,7 +730,10 @@ def load_bopp_csv(
                 schema, complex_columns = _build_polars_csv_schema(
                     header_line, bopp_version
                 )
-                df = pl.read_csv(f, schema=schema if schema else None)
+                try:
+                    df = pl.read_csv(f, schema=schema if schema else None)
+                except (pl.exceptions.PolarsError, ValueError) as err:
+                    raise BoppIOError(f"Failed to parse CSV content: {err}") from err
 
                 if complex_columns:
                     df = df.with_columns(
@@ -744,7 +755,14 @@ def load_bopp_csv(
                 df = pd.DataFrame()
             else:
                 converters = _build_csv_converters(header_line, bopp_version)
-                df = pd.read_csv(f, converters=converters if converters else None)
+                try:
+                    df = pd.read_csv(f, converters=converters if converters else None)
+                except (
+                    pd.errors.ParserError,
+                    pd.errors.EmptyDataError,
+                    ValueError,
+                ) as err:
+                    raise BoppIOError(f"Failed to parse CSV content: {err}") from err
         else:
             raise BoppArgumentError(f"Unsupported backend: {backend}")
 

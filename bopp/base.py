@@ -1,12 +1,72 @@
 from __future__ import annotations
 
 import base64
+import math
 import warnings
 from typing import Any
 
 import msgspec
 
 from .exceptions import BoppArrayError, BoppValidationError
+
+
+def _check_finite_floats(value: Any, path: str = "$") -> None:
+    """Recursively verify that all floating-point values are finite (not NaN or +/-inf).
+
+    Parameters
+    ----------
+    value : Any
+        Value, container, or msgspec.Struct to inspect.
+    path : str, default="$"
+        JSON-like path prefix for error reporting.
+
+    Raises
+    ------
+    BoppValidationError
+        If any floating-point value is NaN, +inf, or -inf.
+    """
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise BoppValidationError(
+                f"Non-finite float value {value!r} is not allowed at '{path}'."
+            )
+        return
+    if (
+        value is None
+        or value is msgspec.UNSET
+        or isinstance(value, (int, str, bytes, bool))
+    ):
+        return
+    if isinstance(value, list):
+        if value and type(value[0]) in (float, int):
+            try:
+                if math.isfinite(sum(value)):
+                    return
+            except (TypeError, OverflowError):
+                pass
+        for idx, item in enumerate(value):
+            item_type = type(item)
+            if item_type is str or item_type is int or item_type is bool or item is None:
+                continue
+            if isinstance(item, float):
+                if not math.isfinite(item):
+                    raise BoppValidationError(
+                        f"Non-finite float value {item!r} is not allowed at '{path}[{idx}]'."
+                    )
+            else:
+                _check_finite_floats(item, f"{path}[{idx}]")
+        return
+    if isinstance(value, tuple):
+        for idx, item in enumerate(value):
+            _check_finite_floats(item, f"{path}[{idx}]")
+        return
+    if isinstance(value, dict):
+        for key, item in value.items():
+            _check_finite_floats(item, f"{path}.{key}")
+        return
+    if isinstance(value, msgspec.Struct):
+        for fname in value.__struct_fields__:
+            _check_finite_floats(getattr(value, fname), f"{path}.{fname}")
 
 
 class BoppBase(msgspec.Struct):
@@ -26,7 +86,13 @@ class BoppBase(msgspec.Struct):
         ):
             facet_field = getattr(self, attr_name, msgspec.UNSET)
             if facet_field is not msgspec.UNSET and facet_field is not None:
+                _check_finite_floats(facet_field, f"$.{attr_name}")
                 all_lengths.extend(self._get_all_column_lengths(facet_field, label))
+
+        for attr_name in ("metadata", "sandbox"):
+            extra_field = getattr(self, attr_name, msgspec.UNSET)
+            if extra_field is not msgspec.UNSET and extra_field is not None:
+                _check_finite_floats(extra_field, f"$.{attr_name}")
 
         groupings_field = getattr(self, "groupings", msgspec.UNSET)
         if groupings_field is not msgspec.UNSET and groupings_field is not None:

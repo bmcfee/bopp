@@ -451,7 +451,7 @@ def test_from_dataframe_missing_required_payload_facet():
     }
 
     with pytest.raises(
-        msgspec.ValidationError, match="Object missing required field `payload`"
+        BoppValidationError, match="Object missing required field `payload`"
     ):
         from_dataframe(df, header)
 
@@ -787,3 +787,173 @@ def test_to_and_from_dataframe_note_payload():
 
         reconstructed = from_dataframe(ann_df)
         assert reconstructed.payload.value == ["C4", "C♯4"]
+
+
+def test_audit_util_fixes():
+    import polars as pl
+
+    import bopp
+
+    # 1. to_dataframe defaults to polars
+    ann = create(
+        media_id="track:default_pl",
+        payload_type="tag",
+        extent_type="time",
+        time=[0.0, 1.0],
+        value=["a", "b"],
+    )
+    ann_df = to_dataframe(ann)
+    assert isinstance(ann_df.df, pl.DataFrame)
+    assert from_dataframe(ann_df).id == ann.id
+
+    # 2. from_dataframe wraps schema validation errors as BoppValidationError
+    bad_df = pl.DataFrame({"payload:chord:value": ["NOT_A_CHORD"]})
+    with pytest.raises(BoppValidationError, match="Validation failed"):
+        from_dataframe(bad_df, header={"media_id": "track:1", "bopp_version": "1.0"})
+
+    # 3. time_uniform bounds & exhaustiveness honor index offsets and gaps
+    u = create(
+        media_id="track:tu_idx",
+        payload_type="tag",
+        extent_type="time_uniform",
+        start_time=0.0,
+        sampling_period=1.0,
+        value=["a", "b", "c", "d"],
+        groupings=[{"name": "g", "ids": [0, 1, 0, 1], "exhaustive": False}],
+    )
+    assert bopp.infer_extent_bounds(u, indices=[2, 3]) == {"time": (2.0, 3.0)}
+    assert bopp.infer_extent_bounds(u, indices=[]) == {"time": (None, None)}
+    # Group 0 has indices [0, 2] -> gap at index 1 -> not exhaustive over [0, 2]
+    assert (
+        bopp.is_exhaustive(
+            u, grouping=u.groupings[0], group_id=0, bounds={"time": (0.0, 2.0)}
+        )
+        is False
+    )
+    # Contiguous shifted group [2, 3] is exhaustive over [2.0, 3.0] but NOT [0.0, 1.0]
+    u_contig = create(
+        media_id="track:tu_c",
+        payload_type="tag",
+        extent_type="time_uniform",
+        start_time=0.0,
+        sampling_period=1.0,
+        value=["a", "b", "c", "d"],
+        groupings=[{"name": "g", "ids": [0, 0, 1, 1], "exhaustive": False}],
+    )
+    assert (
+        bopp.is_exhaustive(
+            u_contig,
+            grouping=u_contig.groupings[0],
+            group_id=1,
+            bounds={"time": (2.0, 3.0)},
+        )
+        is True
+    )
+    assert (
+        bopp.is_exhaustive(
+            u_contig,
+            grouping=u_contig.groupings[0],
+            group_id=1,
+            bounds={"time": (0.0, 1.0)},
+        )
+        is False
+    )
+    # Degenerate/inverted bounds and implicit bounds with indices
+    assert (
+        bopp.is_exhaustive(
+            u_contig,
+            grouping=u_contig.groupings[0],
+            group_id=1,
+            bounds={"time": (3.0, 2.0)},
+        )
+        is False
+    )
+    assert (
+        bopp.is_exhaustive(
+            u_contig,
+            grouping=u_contig.groupings[0],
+            group_id=1,
+            bounds={"time": (None, None)},
+        )
+        is True
+    )
+    assert (
+        bopp.is_exhaustive(
+            u_contig,
+            grouping=u_contig.groupings[0],
+            group_id=1,
+            bounds={"time": (2.5, 2.6)},
+        )
+        is True
+    )
+    assert bopp.is_exhaustive(u_contig, bounds={"time": (3.0, 2.0)}) is False
+
+    # 4. _resolve_extent_and_n uses len(ann) for MarkerPayload + time_uniform + grouping
+    u_marker = create(
+        media_id="track:tu_mk",
+        payload_type="marker",
+        description="tick",
+        extent_type="time_uniform",
+        start_time=0.0,
+        sampling_period=0.5,
+        groupings=[{"name": "g", "ids": [0, 0, 0]}],
+    )
+    assert bopp.infer_extent_bounds(u_marker) == {"time": (0.0, 1.0)}
+
+    # 5. pixel_box / time_frequency_box exhaustiveness uses relative tolerance
+    tiny_uncovered = create(
+        media_id="img:tiny",
+        payload_type="tag",
+        extent_type="pixel_box",
+        x=[10.0],
+        width=[1.0],
+        y=[10.0],
+        height=[1.0],
+        value=["a"],
+        min_x=0.0,
+        max_x=1e-4,
+        min_y=0.0,
+        max_y=1e-4,
+    )
+    assert bopp.is_exhaustive(tiny_uncovered) is False
+
+    large_covered = create(
+        media_id="audio:large",
+        payload_type="tag",
+        extent_type="time_frequency_box",
+        time=[0.0, 1800.0],
+        duration=[1800.0, 1800.0],
+        freq_min=[0.0, 0.0],
+        freq_max=[22050.0, 22050.0],
+        value=["a", "b"],
+        min_time=0.0,
+        max_time=3600.0,
+        min_freq=0.0,
+        max_freq=22050.0,
+    )
+    assert bopp.is_exhaustive(large_covered) is True
+
+    # 6. Spatiotemporal intervals reject duplicate zero-duration intervals at same point
+    ct_dup_zero = create(
+        media_id="space:dup",
+        payload_type="tag",
+        extent_type="cartesian_time_interval",
+        time=[1.0, 1.0],
+        duration=[0.0, 0.0],
+        x=[0.0, 0.0],
+        y=[0.0, 0.0],
+        z=[0.0, 0.0],
+        value=["a", "b"],
+    )
+    assert bopp.is_disjoint(ct_dup_zero) is False
+
+    # 7. O(N) text exhaustiveness on huge range returns False immediately
+    txt_gap = create(
+        media_id="doc:gap",
+        payload_type="tag",
+        extent_type="text",
+        offset=[0, 10_000_000_000],
+        value=["start", "end"],
+    )
+    assert bopp.is_exhaustive(txt_gap) is False
+

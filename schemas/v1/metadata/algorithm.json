@@ -18,7 +18,7 @@
         },
         "parameters": {
             "type": "object",
-            "description": "A object containing the parameters used by the algorithm."
+            "description": "An object containing the parameters used by the algorithm."
         }
     },
     "required": [

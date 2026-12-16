@@ -12,7 +12,7 @@ from typing import Any, Literal, cast
 import msgspec
 
 from ._version import DEFAULT_SCHEMA_VERSION, __version__
-from .base import BoppBase
+from .base import BoppBase, _check_finite_floats
 from .core import ensure_annotation_id, validate
 from .exceptions import BoppArgumentError, BoppValidationError
 from .registries import get_registry
@@ -355,8 +355,25 @@ def _conversion_extent(
             columns[name] = [
                 numerator / denominator for numerator, denominator in values
             ]
+
+    bound_updates: dict[str, Any] = {}
+    for bound_attr in ("min_quarter", "max_quarter"):
+        bound_val = getattr(extent, bound_attr, msgspec.UNSET)
+        if bound_val is msgspec.UNSET or bound_val is None:
+            continue
+        if fraction_target:
+            if not math.isfinite(bound_val):
+                raise BoppArgumentError(
+                    f"{transform}: field {bound_attr!r} must be finite."
+                )
+            bound_updates[bound_attr] = _fraction_pair(
+                Fraction(bound_val).limit_denominator(limit)
+            )
+        else:
+            bound_updates[bound_attr] = bound_val[0] / bound_val[1]
+
     return _rebuild_converted_extent(
-        annotation, target_tag, columns, transform, parameters
+        annotation, target_tag, columns, bound_updates, transform, parameters
     )
 
 
@@ -364,6 +381,7 @@ def _rebuild_converted_extent(
     annotation: BoppBase,
     target_tag: str,
     columns: dict[str, list[Any]],
+    bound_updates: dict[str, Any],
     transform: str,
     parameters: dict[str, Any],
 ) -> BoppBase:
@@ -371,18 +389,53 @@ def _rebuild_converted_extent(
     version = getattr(annotation, "bopp_version", DEFAULT_SCHEMA_VERSION)
     extent_cls = get_registry(version)["EXTENT_TYPE_REGISTRY"][target_tag]
     parents, sandbox = _derive_parents_and_sandbox(annotation, "Converting")
-    extent_kwargs: dict[str, Any] = dict(columns)
     old_extent = getattr(annotation, "extent", None)
-    extent_kwargs.setdefault("disjoint", getattr(old_extent, "disjoint", False))
-    extent_kwargs.setdefault("exhaustive", getattr(old_extent, "exhaustive", False))
+    n_obs = len(annotation)
+
+    candidate_extent = extent_cls(
+        **columns,
+        **bound_updates,
+        disjoint=False,
+        exhaustive=False,
+    )
+    new_disjoint = bool(
+        getattr(old_extent, "disjoint", False) and is_disjoint(candidate_extent)
+    )
+    new_exhaustive = bool(
+        getattr(old_extent, "exhaustive", False)
+        and is_exhaustive(candidate_extent, N=n_obs)
+    )
+    new_extent = msgspec.structs.replace(
+        candidate_extent,
+        disjoint=new_disjoint,
+        exhaustive=new_exhaustive,
+    )
+
+    new_groupings = copy.deepcopy(getattr(annotation, "groupings", msgspec.UNSET))
+    if new_groupings not in (None, msgspec.UNSET):
+        new_groupings = [
+            msgspec.structs.replace(
+                g,
+                disjoint=bool(
+                    getattr(g, "disjoint", False)
+                    and is_disjoint(new_extent, grouping=g)
+                ),
+                exhaustive=bool(
+                    getattr(g, "exhaustive", False)
+                    and is_exhaustive(new_extent, grouping=g, N=n_obs)
+                ),
+            )
+            for g in new_groupings
+        ]
+
     return _rebuild_annotation(
         annotation,
         parents=parents,
         sandbox=sandbox,
         payload=copy.deepcopy(annotation.payload),  # type: ignore[attr-defined]
         confidence=copy.deepcopy(getattr(annotation, "confidence", msgspec.UNSET)),
-        groupings=copy.deepcopy(getattr(annotation, "groupings", msgspec.UNSET)),
-        extent=extent_cls(**extent_kwargs),
+        groupings=new_groupings,
+        extent=new_extent,
         metadata=_make_derived_metadata(annotation, transform, parameters),
     )
 
@@ -534,8 +587,8 @@ def trim(
 
     Fraction extents accept int, finite float, Fraction, or [numerator, denominator]
     list/tuple bounds (two ints, not bools, with denominator >= 1). Numeric axes and
-    annotations without an extent accept only int or float bounds, allowing infinities
-    but rejecting NaN. Boolean bounds are not accepted on any axis.
+    annotations without an extent accept only finite int or float bounds (rejecting
+    NaN and infinities). Boolean bounds are not accepted on any axis.
     Fraction axes use exact arithmetic and return reduced [numerator, denominator] lists;
     on these axes, float bounds are taken at their exact binary value via Fraction(value).
 
@@ -631,8 +684,8 @@ def trim(
                 continue
             if type(bound) is not int and type(bound) is not float:
                 raise BoppArgumentError("Trim bound must be an int or float.")
-            if type(bound) is float and math.isnan(bound):
-                raise BoppArgumentError("Trim bound must not be NaN.")
+            if type(bound) is float and not math.isfinite(bound):
+                raise BoppArgumentError("Trim bound must be finite.")
 
     if new_start is not None and new_end is not None and new_start > new_end:
         display_start = list(start) if isinstance(start, tuple) else start
@@ -663,11 +716,7 @@ def trim(
         tu_start_time = float(getattr(extent, "start_time", 0.0))
         tu_period = float(getattr(extent, "sampling_period", 0.0))
 
-        payload_cols = _get_facet_list_fields(payload)
-        confidence_cols = _get_facet_list_fields(
-            confidence if confidence is not msgspec.UNSET else None
-        )
-        n_obs = len(next(iter((payload_cols or confidence_cols).values()), []))
+        n_obs = len(annotation)
 
         tu_shift = float(new_start) if (reset and new_start is not None) else 0.0
         tu_kept_indices: list[int] = []
@@ -778,10 +827,10 @@ def trim(
             parents=new_parents,
             sandbox=new_sandbox,
             metadata=derived_metadata,
-            payload=payload,
-            extent=extent,
-            confidence=confidence,
-            groupings=groupings,
+            payload=copy.deepcopy(payload),
+            extent=copy.deepcopy(extent),
+            confidence=copy.deepcopy(confidence),
+            groupings=copy.deepcopy(groupings),
         )
 
     kind, field_a, field_b = axis_config
@@ -1130,10 +1179,10 @@ def filter_by(
             parents=new_parents,
             sandbox=new_sandbox,
             metadata=derived_metadata,
-            payload=payload,
-            extent=extent,
-            confidence=confidence,
-            groupings=groupings,
+            payload=copy.deepcopy(payload),
+            extent=copy.deepcopy(extent),
+            confidence=copy.deepcopy(confidence),
+            groupings=copy.deepcopy(groupings),
         )
 
     # Prepare input stream for predicate
@@ -1356,12 +1405,17 @@ def _validate_fill_values(
 ) -> None:
     """Validate that fill values conform to the struct's field types."""
     struct_type = type(struct)
-    dummy_kwargs: dict[str, Any] = {
-        fname: [fill_map[fname]] if fname in fill_map else getattr(struct, fname)
-        for fname in struct_type.__struct_fields__
-    }
+    dummy_kwargs: dict[str, Any] = {}
+    for fname in struct_type.__struct_fields__:
+        if fname in fill_map:
+            dummy_kwargs[fname] = [fill_map[fname]]
+        else:
+            val = getattr(struct, fname)
+            if val is not msgspec.UNSET:
+                dummy_kwargs[fname] = msgspec.to_builtins(val)
     try:
-        msgspec.convert(dummy_kwargs, struct_type)
+        converted = msgspec.convert(dummy_kwargs, struct_type)
+        _check_finite_floats(converted, f"$.{facet_name}")
     except Exception as exc:
         raise BoppValidationError(
             f"Invalid fill value for {facet_name} struct '{struct_type.__name__}': {exc}"
@@ -1485,10 +1539,15 @@ def to_times(
             "Exactly one of 'times' or 'sample_rate' must be specified."
         )
 
-    if sample_rate is not None and sample_rate <= 0:
-        raise BoppArgumentError(
-            f"sample_rate must be positive (> 0), got {sample_rate}."
-        )
+    if sample_rate is not None:
+        if type(sample_rate) not in (int, float) or type(sample_rate) is bool:
+            raise BoppArgumentError(
+                f"sample_rate must be a positive number, got {type(sample_rate).__name__}."
+            )
+        if not math.isfinite(sample_rate) or sample_rate <= 0:
+            raise BoppArgumentError(
+                f"sample_rate must be positive (> 0) and finite, got {sample_rate}."
+            )
 
     if method not in ("previous", "nearest"):
         raise BoppArgumentError(
@@ -1974,10 +2033,10 @@ def sort(
             parents=new_parents,
             sandbox=new_sandbox,
             metadata=derived_metadata,
-            payload=payload,
-            extent=extent,
-            confidence=confidence,
-            groupings=groupings,
+            payload=copy.deepcopy(payload),
+            extent=copy.deepcopy(extent),
+            confidence=copy.deepcopy(confidence),
+            groupings=copy.deepcopy(groupings),
         )
 
     indices = list(range(n_obs))
@@ -2643,7 +2702,7 @@ def union(
         )
 
     if merged_groupings:
-        total_obs = len(next(iter(p_updates.values()), []))
+        total_obs = sum(len(a) for a in anns)
         final_groupings = []
         for g in merged_groupings:
             g_disj = new_extent is not msgspec.UNSET and is_disjoint(
@@ -2671,6 +2730,7 @@ def union(
             warnings.warn(
                 "Unioning an annotation with no ID. The resulting annotation will not include it in parent lineage.",
                 UserWarning,
+                stacklevel=2,
             )
         elif a_id not in all_parents:
             all_parents.append(a_id)
@@ -2688,6 +2748,7 @@ def union(
                         warnings.warn(
                             f"Sandbox key collision for key '{k}': keeping value from earlier operand.",
                             UserWarning,
+                            stacklevel=2,
                         )
                     else:
                         merged_sandbox[k] = copy.deepcopy(v)

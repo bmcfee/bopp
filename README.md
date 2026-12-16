@@ -2,7 +2,7 @@
 
 [![CI Tests](https://github.com/bmcfee/bopp/actions/workflows/ci.yml/badge.svg)](https://github.com/bmcfee/bopp/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/bmcfee/bopp/graph/badge.svg?token=48VE7PS20G)](https://codecov.io/gh/bmcfee/bopp)
-[![Documentation Status](https://readthedocs.org/projects/bopp/badge/?version=latest)](http://bopp.readthedocs.io/en/latest/?badge=latest)
+[![Documentation Status](https://readthedocs.org/projects/bopp/badge/?version=latest)](https://bopp.readthedocs.io/en/latest/?badge=latest)
 [![License: ISC](https://img.shields.io/badge/License-ISC-blue.svg)](https://opensource.org/licenses/ISC)
 [![SPEC 0 — Minimum Supported Dependencies](https://img.shields.io/badge/SPEC-0-green?labelColor=%23004811&color=%235CA038)](https://scientific-python.org/specs/spec-0000/)
 
@@ -64,15 +64,15 @@ BOPP annotations include automatic identification and provenance tracking:
 ... )
 
 >>> bopp.ensure_annotation_id(parent_ann)
-'e088e4cb-06d8-591c-b3fb-d11fa81263b5'
+'c3d3b946-37ba-5415-af9d-edc965e67429'
 
 >>> child_ann = bopp.transforms.trim(parent_ann, start=0.25)
 
 >>> print(child_ann.parents)
-['e088e4cb-06d8-591c-b3fb-d11fa81263b5']
+['c3d3b946-37ba-5415-af9d-edc965e67429']
 
->>> print(child_ann.id)
-a9be57d4-7f27-5d84-9e9b-b365112921af
+>>> child_ann.id != parent_ann.id
+True
 ```
 
 ### Groupings
@@ -169,7 +169,9 @@ This example also includes optional metadata about how the annotation was produc
   },
   "extent": {
     "extent_type": "time",
-    "time": [ 0.45, 0.98, 1.48, 2.01, 2.50, 2.99, 3.47, 3.98 ]
+    "time": [ 0.45, 0.98, 1.48, 2.01, 2.50, 2.99, 3.47, 3.98 ],
+    "disjoint": true,
+    "exhaustive": false
   },
   "payload": {
     "payload_type": "beat",
@@ -199,7 +201,9 @@ produced by models.
   "extent": {
     "extent_type": "time_interval",
     "time": [0.0, 1.5, 4.5],
-    "duration": [1.5, 3.0, 1.5]
+    "duration": [1.5, 3.0, 1.5],
+    "disjoint": true,
+    "exhaustive": true
   },
   "payload": {
     "payload_type": "chord",
@@ -223,7 +227,9 @@ For symbolic MIDI data, extents can be defined in MIDI ticks using `midi_tick` o
   "extent": {
     "extent_type": "midi_interval",
     "tick": [0, 480, 960],
-    "duration": [480, 480, 960]
+    "duration": [480, 480, 960],
+    "disjoint": true,
+    "exhaustive": true
   },
   "payload": {
     "payload_type": "note_midi",
@@ -244,7 +250,9 @@ Musical scores and sheet music annotations can use score-based extents like `sco
   "bopp_version": "1.0",
   "extent": {
     "extent_type": "score_quarter",
-    "quarter": [[1, 4], [2, 4], [3, 4], [4, 4]]
+    "quarter": [[1, 4], [2, 4], [3, 4], [4, 4]],
+    "disjoint": true,
+    "exhaustive": false
   },
   "payload": {
     "payload_type": "lyrics",
@@ -287,7 +295,9 @@ For visual annotations on sheet music or audio spectrogram images, the `pixel_bo
     "x": [120, 250],
     "y": [340, 340],
     "width": [45, 50],
-    "height": [60, 60]
+    "height": [60, 60],
+    "disjoint": true,
+    "exhaustive": false
   },
   "payload": {
     "payload_type": "object",
@@ -331,7 +341,7 @@ and the beat annotation example given above converts as
 |               3.47 |                    3 |
 |               3.98 |                    4 |
 
-Additional information in the BOPP object (`metadata`, `media_id`, `groupings`, etc.) is returned separately in the `header` dictionary of `AnnotationDataFrame(df, header)` (`df, header = bopp.to_dataframe(ann)`), and can be reconstituted back into a validated struct via `bopp.from_dataframe(df, header)`.
+Additional information in the BOPP object (`metadata`, `media_id`, `groupings`, etc.) is returned separately in the `header` dictionary of `AnnotationDataFrame(df, header)` (`df, header = bopp.to_dataframe(ann)`, defaulting to `backend="polars"`), and can be reconstituted back into a validated struct via `bopp.from_dataframe(df, header)`.
 
 ## Serialization
 

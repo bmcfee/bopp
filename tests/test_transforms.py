@@ -381,13 +381,11 @@ def test_trim_numeric_bounds_pass_through():
         time=[0.0, 1.0, 2.0],
         value=list("abc"),
     )
-    result = trim(tm, start=1, end=math.inf)
-    assert result.extent.time == [1.0, 2.0]
-    assert result.metadata.parameters["end"] == math.inf
+    with pytest.raises(BoppArgumentError, match="Trim bound must be finite"):
+        trim(tm, start=1, end=math.inf)
 
-    result = trim(tm, start=-math.inf, end=1)
-    assert result.extent.time == [0.0, 1.0]
-    assert result.metadata.parameters["start"] == -math.inf
+    with pytest.raises(BoppArgumentError, match="Trim bound must be finite"):
+        trim(tm, start=-math.inf, end=1)
 
     with pytest.raises(BoppArgumentError, match="Trim bound must be an int or float"):
         trim(tm, start=Decimal("0.5"))
@@ -403,10 +401,8 @@ def test_trim_no_extent_infinite_bound():
     )
     bopp.ensure_annotation_id(ann)
 
-    result = trim(ann, start=0, end=math.inf)
-    assert result.extent is msgspec.UNSET
-    assert result.payload == ann.payload
-    assert result.metadata.parameters["end"] == math.inf
+    with pytest.raises(BoppArgumentError, match="Trim bound must be finite"):
+        trim(ann, start=0, end=math.inf)
 
 
 def test_trim_point_extent_open_ended_bounds():
@@ -1776,6 +1772,8 @@ def test_trim_numeric_rejects_string_before_order():
         Decimal("NaN"),
         Decimal("sNaN"),
         math.nan,
+        math.inf,
+        -math.inf,
         "a",
         True,
         np.float64(0.5),
@@ -1786,6 +1784,8 @@ def test_trim_numeric_rejects_string_before_order():
         "decimal_nan",
         "decimal_snan",
         "nan",
+        "inf",
+        "neg_inf",
         "string",
         "bool",
         "numpy_float",
@@ -1824,7 +1824,7 @@ def test_trim_numeric_unsupported_bounds(extent_type, bound, position):
         "end_with_start": {"start": 0, "end": bound},
     }[position]
     message = (
-        "Trim bound must not be NaN"
+        "Trim bound must be finite"
         if type(bound) is float
         else "Trim bound must be an int or float"
     )
@@ -4857,5 +4857,160 @@ def test_transforms_010_fixes():
     res_empty_pt = to_times(ann_empty_pt, times=[0.5, 1.5], fill_value="none")
     assert res_empty_pt.payload.value == ["none", "none"]
     assert res_empty_pt.extent.time == [0.5, 1.5]
+
+
+def test_audit_transforms_fixes():
+    # 1. _validate_fill_values handles UNSET optional fields on payload & confidence
+    ann_f0 = create(
+        media_id="track:f0",
+        payload_type="frequency_hz",
+        extent_type="time_interval",
+        time=[1.0],
+        duration=[1.0],
+        value=[440.0],
+    )
+    res_f0 = to_times(ann_f0, times=[0.0, 1.5, 3.0], fill_value=0.0)
+    assert res_f0.payload.value == [0.0, 440.0, 0.0]
+    assert res_f0.payload.voiced is msgspec.UNSET
+
+    res_f0_tu = to_uniform_times(
+        ann_f0, sampling_period=1.0, start_time=0.0, end_time=3.0, fill_value=0.0
+    )
+    assert res_f0_tu.payload.value == [0.0, 440.0, 440.0, 0.0]
+
+    ann_obj = create(
+        media_id="frame:obj",
+        payload_type="object",
+        extent_type="pixel_box",
+        x=[10.0],
+        width=[10.0],
+        y=[10.0],
+        height=[10.0],
+        value=[{"label": "a"}],
+    )
+    res_px = to_pixels(
+        ann_obj, pixels=[(0.0, 0.0), (15.0, 15.0)], fill_value={"value": {}}
+    )
+    assert res_px.payload.value == [{}, {"label": "a"}]
+    assert res_px.payload.description is msgspec.UNSET
+
+    # Payload with required scalar field (lyrics.language) hits gap validation cleanly
+    ann_lyr = create(
+        media_id="track:lyr",
+        payload_type="lyrics",
+        language="en",
+        extent_type="time_interval",
+        time=[1.0],
+        duration=[1.0],
+        value=["hi"],
+    )
+    res_lyr = to_times(ann_lyr, times=[0.0, 1.5], fill_value="")
+    assert res_lyr.payload.value == ["", "hi"]
+    assert res_lyr.payload.language == "en"
+
+    # Non-finite fill value is rejected
+    with pytest.raises(BoppValidationError, match="Invalid fill value"):
+        to_times(ann_f0, times=[0.0, 1.5], fill_value=float("nan"))
+
+    # 2. Score conversions preserve explicit min/max bounds and downgrade disjoint/exhaustive on collision
+    s_float = create(
+        media_id="score:bounds",
+        payload_type="tag",
+        extent_type="score_interval_float",
+        quarter=[0.0, 0.1],
+        duration=[0.1, 0.1],
+        value=["a", "b"],
+        min_quarter=0.0,
+        max_quarter=1.0,
+        disjoint=True,
+        exhaustive=False,
+        groupings=[{"name": "g", "ids": [0, 0], "disjoint": True, "exhaustive": False}],
+    )
+    s_frac_fine = bopp.to_score_interval(s_float, max_denominator=16)
+    assert s_frac_fine.extent.min_quarter == [0, 1]
+    assert s_frac_fine.extent.max_quarter == [1, 1]
+    assert s_frac_fine.extent.disjoint is True
+    assert s_frac_fine.groupings[0].disjoint is True
+
+    s_roundtrip_float = bopp.to_score_interval_float(s_frac_fine)
+    assert s_roundtrip_float.extent.min_quarter == 0.0
+    assert s_roundtrip_float.extent.max_quarter == 1.0
+
+    # Coarse quantization collapses [0, 0.1] and [0.1, 0.2] to [0, 0] and [0, 0] -> downgrades disjoint
+    s_frac_coarse = bopp.to_score_interval(s_float, max_denominator=2)
+    assert s_frac_coarse.extent.disjoint is False
+    assert s_frac_coarse.groupings[0].disjoint is False
+
+    # Non-finite explicit bound mutated onto float score extent raises BoppArgumentError
+    s_bad_bound = copy.deepcopy(s_float)
+    s_bad_bound.extent.max_quarter = float("inf")
+    with pytest.raises(BoppArgumentError, match="max_quarter.*must be finite"):
+        bopp.to_score_interval(s_bad_bound, max_denominator=8)
+
+    # 3. to_times rejects NaN, inf, and bool sample_rate
+    for bad_sr in (float("nan"), float("inf"), float("-inf"), True, "1.0"):
+        with pytest.raises(BoppArgumentError, match="sample_rate"):
+            to_times(ann_f0, sample_rate=bad_sr)  # type: ignore[arg-type]
+
+    # 4. trim rejects -inf with reset=True
+    with pytest.raises(BoppArgumentError, match="Trim bound must be finite"):
+        trim(ann_f0, start=-math.inf, reset=True)
+
+    # 5. Early-return paths in filter_by, sort, and trim do not alias parent lists
+    a_empty = create(
+        media_id="track:emp", payload_type="tag", extent_type="time", empty=True
+    )
+    a_filt = filter_by(a_empty, lambda v: True)
+    assert a_filt.payload.value is not a_empty.payload.value
+
+    a_one = create(
+        media_id="track:one",
+        payload_type="tag",
+        extent_type="time",
+        time=[1.0],
+        value=["a"],
+    )
+    a_sorted = sort(a_one, by="time")
+    assert a_sorted.payload.value is not a_one.payload.value
+
+    a_glob = create(media_id="track:glob", payload_type="tag", value=["a"])
+    a_trimmed = trim(a_glob, start=0.0)
+    assert a_trimmed.payload.value is not a_glob.payload.value
+
+    # 6. trim on time_uniform with MarkerPayload + grouping uses len(annotation)
+    a_tu_marker = create(
+        media_id="track:tu_m",
+        payload_type="marker",
+        description="frame",
+        extent_type="time_uniform",
+        start_time=0.0,
+        sampling_period=1.0,
+        groupings=[{"name": "g", "ids": [0, 1, 0]}],
+    )
+    a_tu_trimmed = trim(a_tu_marker, start=1.0, end=2.0)
+    assert len(a_tu_trimmed) == 2
+    assert a_tu_trimmed.groupings[0].ids == [1, 0]
+
+    # 7. union with MarkerPayload + grouping computes total_obs without relying on payload columns
+    m1 = create(
+        media_id="track:um",
+        payload_type="marker",
+        description="onset",
+        extent_type="time",
+        time=[0.0],
+        groupings=[{"name": "g", "ids": [0]}],
+    )
+    m2 = create(
+        media_id="track:um",
+        payload_type="marker",
+        description="onset",
+        extent_type="time",
+        time=[1.0],
+        groupings=[{"name": "g", "ids": [0]}],
+    )
+    m_u = union(m1, m2)
+    assert len(m_u) == 2
+    assert m_u.groupings[0].ids == [0, 0]
+
 
 

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any, TypeVar, cast
 import msgspec
 
 from ._version import __version__, get_current_schema_version
+from .base import _check_finite_floats
 from .exceptions import (
     BoppArgumentError,
     BoppArrayError,
@@ -206,11 +207,13 @@ def create_metadata(
             )
         cls = get_metadata_class(tag, version=bopp_version)
         try:
-            return msgspec.convert(meta_dict, cls)
+            res = msgspec.convert(meta_dict, cls)
         except (msgspec.ValidationError, TypeError) as err:
             raise BoppValidationError(
                 f"Validation failed for metadata '{tag}': {err}"
             ) from err
+        _check_finite_floats(res, "$.metadata")
+        return res
 
     cls = get_metadata_class(metadata_type, version=bopp_version)
     try:
@@ -220,11 +223,13 @@ def create_metadata(
             f"Failed to instantiate metadata '{metadata_type}': {err}"
         ) from err
     try:
-        return msgspec.convert(msgspec.to_builtins(obj), cls)
+        res = msgspec.convert(msgspec.to_builtins(obj), cls)
     except (msgspec.ValidationError, TypeError) as err:
         raise BoppValidationError(
             f"Validation failed for metadata '{metadata_type}': {err}"
         ) from err
+    _check_finite_floats(res, "$.metadata")
+    return res
 
 
 def create_grouping(
@@ -333,13 +338,14 @@ def create_grouping(
         labels_val = labels if isinstance(labels, dict) else msgspec.UNSET
 
     try:
-        return Grouping_cls(
+        obj = Grouping_cls(
             name=name,
             ids=int_ids,
             disjoint=disjoint,
             exhaustive=exhaustive,
             labels=labels_val,
         )
+        return msgspec.convert(msgspec.to_builtins(obj), Grouping_cls)
     except (msgspec.ValidationError, TypeError) as err:
         raise BoppValidationError(f"Failed to create Grouping '{name}': {err}") from err
 
@@ -378,6 +384,8 @@ def create_sandbox(
             )
         sandbox_dict.update(data)
     sandbox_dict.update(kwargs)
+
+    _check_finite_floats(sandbox_dict, "$.sandbox")
 
     try:
         msgspec.json.encode(sandbox_dict)
@@ -1033,8 +1041,9 @@ def append(
     if extra:
         raise BoppArgumentError(f"Unconsumed argument(s) for append: {sorted(extra)}")
 
-    # Resolve grouping values to IDs
+    # Resolve grouping values to IDs without mutating existing label dicts before checks pass
     resolved_gids: list[tuple[Any, int]] = []
+    pending_label_updates: list[tuple[Any, str, int]] = []
     for g in groupings_list:
         val = group_assignments[g.name]
         labels = getattr(g, "labels", msgspec.UNSET)
@@ -1044,10 +1053,10 @@ def append(
                     gid = labels[val]
                 else:
                     gid = max(labels.values(), default=-1) + 1
-                    labels[val] = gid
+                    pending_label_updates.append((g, val, gid))
             else:
-                g.labels = {val: 0}
                 gid = 0
+                pending_label_updates.append((g, val, gid))
         else:
             if not isinstance(val, int) or isinstance(val, bool):
                 raise BoppArgumentError(
@@ -1128,6 +1137,15 @@ def append(
             [(g, [gid]) for g, gid in resolved_gids],
             op_label="Appended",
         )
+
+    for g, label_name, gid in pending_label_updates:
+        existing_labels = getattr(g, "labels", msgspec.UNSET)
+        if existing_labels not in (None, msgspec.UNSET) and isinstance(
+            existing_labels, dict
+        ):
+            existing_labels[label_name] = gid
+        else:
+            g.labels = {label_name: gid}
 
     for fname in payload_cols:
         payload_cols[fname].append(obs[fname])
@@ -1229,6 +1247,9 @@ def extend(
                 f_obj = getattr(annotation, facet_name, None)
                 if f_obj is not None and f_obj is not msgspec.UNSET:
                     f_attrs: dict[str, Any] = {}
+                    f_tag = _get_tag(f_obj)
+                    if f_tag is not None:
+                        f_attrs[f"{facet_name}_type"] = f_tag
                     for fname in f_obj.__struct_fields__:
                         val = getattr(f_obj, fname)
                         if (
@@ -1314,8 +1335,8 @@ def extend(
         p_cols_src, e_cols_src, c_cols_src, g_src = _get_annotation_columns(
             observations
         )
-        src_len = len(next(iter(p_cols_src.values()), []))
-        n_obs_target = len(next(iter(p_cols_target.values()), []))
+        src_len = len(obs)
+        n_obs_target = len(annotation)
 
         if p1 is not None and p1 is not msgspec.UNSET:
             for fname in p1.__struct_fields__:
@@ -1546,16 +1567,22 @@ def extend(
             g_target[idx].labels = m_labels
             g_target[idx].ids.extend(remap_ids)
 
-        if validate:
-            _validate_struct(target)
-
         if inplace:
+            if validate:
+                _validate_struct(target)
             _commit_inplace_from_staged(annotation, target)
             return annotation
 
         new_parents, new_sandbox = _derive_parents_and_sandbox(annotation, "Extending")
-        if getattr(obs, "id", msgspec.UNSET) not in (None, msgspec.UNSET):
-            new_parents.append(obs.id)
+        obs_id = getattr(obs, "id", msgspec.UNSET)
+        if obs_id in (None, msgspec.UNSET):
+            warnings.warn(
+                "Extending with an annotation with no ID. It will not be included in parent lineage.",
+                UserWarning,
+                stacklevel=2,
+            )
+        elif obs_id not in new_parents:
+            new_parents.append(obs_id)
         target.parents = new_parents
         target.sandbox = new_sandbox
         if derive:
@@ -1566,6 +1593,8 @@ def extend(
                 software=f"bopp=={__version__}",
             )
         target.id = msgspec.UNSET
+        if validate:
+            _validate_struct(target)
         ensure_annotation_id(target)
         return cast("BoppBase", target)
 
@@ -1605,10 +1634,9 @@ def extend(
         for obs_item in observations:
             append(target_seq, obs_item, inplace=True, update_bounds=update_bounds)
 
-        if validate:
-            _validate_struct(target_seq)
-
         if inplace:
+            if validate:
+                _validate_struct(target_seq)
             _commit_inplace_from_staged(annotation, target_seq)
             return annotation
         new_parents, new_sandbox = _derive_parents_and_sandbox(annotation, "Extending")
@@ -1622,6 +1650,8 @@ def extend(
                 software=f"bopp=={__version__}",
             )
         target_seq.id = msgspec.UNSET
+        if validate:
+            _validate_struct(target_seq)
         ensure_annotation_id(target_seq)
         return cast("BoppBase", target_seq)
 
@@ -1651,11 +1681,12 @@ def _validate_struct(obj: Any, target_type: type[T] | None = None) -> bool:
         obj = {k: v for k, v in obj.items() if v is not msgspec.UNSET}
 
     try:
-        msgspec.convert(obj, target_type)
+        converted = msgspec.convert(obj, target_type)
     except (msgspec.ValidationError, TypeError) as err:
         raise BoppValidationError(
             f"Validation failed for {target_type.__name__}: {err}"
         ) from err
+    _check_finite_floats(converted)
     return True
 
 

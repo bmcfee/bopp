@@ -2,6 +2,7 @@
 """Build the static site for hosting BOPP JSON schemas on GitHub Pages."""
 
 import argparse
+import html
 import json
 import shutil
 import sys
@@ -83,22 +84,23 @@ def generate_version_index_html(version_name: str, schemas: list[dict]) -> str:
     """Generate index.html listing all schemas in a version."""
     rows = []
     for s in schemas:
-        path = s["path"]
-        title = s["title"]
-        desc = s["description"]
+        path = html.escape(s["path"], quote=True)
+        title = html.escape(s["title"])
+        desc = html.escape(s["description"])
         rows.append(
             f'<tr><td><a href="{path}"><code>{path}</code></a></td>'
             f"<td><strong>{title}</strong></td>"
             f"<td>{desc}</td></tr>"
         )
     rows_html = "\n      ".join(rows)
+    version_escaped = html.escape(version_name)
 
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BOPP JSON Schemas - {version_name}</title>
+  <title>BOPP JSON Schemas - {version_escaped}</title>
   <style>
     body {{
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -118,8 +120,8 @@ def generate_version_index_html(version_name: str, schemas: list[dict]) -> str:
 <body>
   <div class="container">
     <div class="nav"><a href="../">&larr; BOPP Schemas Home</a></div>
-    <h1>BOPP JSON Schemas ({version_name})</h1>
-    <p>Index of available JSON schema files for version <code>{version_name}</code>.</p>
+    <h1>BOPP JSON Schemas ({version_escaped})</h1>
+    <p>Index of available JSON schema files for version <code>{version_escaped}</code>.</p>
     <table>
       <thead>
         <tr>
@@ -181,7 +183,7 @@ def generate_root_index_html(versions: list[str], dev_target_name: str) -> str:
     <div class="card">
       <h3>Quick Usage</h3>
       <p>Reference the primary annotation schema in JSON files or validators:</p>
-      <pre><code>"$schema": "https://bmcfee.github.io/bopp/dev/annotation.json"</code></pre>
+      <pre><code>"$schema": "https://bmcfee.github.io/bopp/v1/annotation.json"</code></pre>
       <p>Or browse the full documentation at <a href="https://bopp.readthedocs.io/">bopp.readthedocs.io</a>.</p>
     </div>
   </div>

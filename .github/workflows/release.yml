@@ -36,7 +36,7 @@ jobs:
         run: |
           python -m venv /tmp/release-smoke
           /tmp/release-smoke/bin/python -m pip install dist/*.whl
-          /tmp/release-smoke/bin/python -c "import os, bopp; tag = os.environ['GITHUB_REF_NAME'].removeprefix('v'); assert tag == bopp.__version__, f'Tag {tag!r} != bopp.__version__ {bopp.__version__!r}'; print(bopp.__version__)"
+          /tmp/release-smoke/bin/python -c "import io, os, bopp; tag = os.environ['GITHUB_REF_NAME'].removeprefix('v'); assert tag == bopp.__version__, f'Tag {tag!r} != bopp.__version__ {bopp.__version__!r}'; ann = bopp.create(media_id='track:smoke', payload_type='tag', extent_type='time_interval', time=[0.0, 1.0], duration=[1.0, 1.0], value=['a', 'b'], disjoint=True, exhaustive=True); df, hdr = bopp.to_dataframe(ann); assert bopp.from_dataframe(df, hdr).id == ann.id; j = io.StringIO(); bopp.save_bopp_json(ann, j); j.seek(0); assert bopp.load_bopp_json(j).id == ann.id; m = io.BytesIO(); bopp.save_bopp_msgpack(ann, m); m.seek(0); assert bopp.load_bopp_msgpack(m).id == ann.id; c = io.StringIO(); bopp.save_bopp_csv(ann, c); c.seek(0); assert bopp.load_bopp_csv(c).id == ann.id; print(bopp.__version__)"
 
       - name: Upload distribution artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

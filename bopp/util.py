@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import functools
+import math
 import types
 import typing
 import warnings
@@ -431,7 +432,7 @@ def _extract_facet_data(
 
 def to_dataframe(
     annotation: BoppBase,
-    backend: Literal["pandas", "pandas-pyarrow", "polars"] = "pandas",
+    backend: Literal["pandas", "pandas-pyarrow", "polars"] = "polars",
     *,
     encode_complex: bool = False,
 ) -> AnnotationDataFrame:
@@ -446,7 +447,7 @@ def to_dataframe(
     ----------
     annotation : BoppBase
         The Annotation struct instance to convert.
-    backend : {"pandas", "pandas-pyarrow", "polars"}, default "pandas"
+    backend : {"pandas", "pandas-pyarrow", "polars"}, default "polars"
         The DataFrame framework and backend to return.
     encode_complex : bool, default False
         Whether to JSON-encode nested/complex columns (e.g. lists of fractions or dicts)
@@ -471,15 +472,15 @@ def to_dataframe(
     ...     payload_type="beat",
     ...     value=[1, 2],
     ... )
-    >>> df, header = to_dataframe(ann, backend="pandas")
+    >>> df, header = to_dataframe(ann)
     >>> header["media_id"]
     'audio:123'
-    >>> df.columns.tolist()
+    >>> list(df.columns)
     ['payload:beat:value']
 
     Accessing attributes via named fields:
 
-    >>> ann_df = to_dataframe(ann, backend="pandas")
+    >>> ann_df = to_dataframe(ann)
     >>> ann_df.header["media_id"]
     'audio:123'
     >>> ann_df.df.shape
@@ -734,7 +735,12 @@ def from_dataframe(
             grouping_items.append(g_dict)
         bopp_data["groupings"] = grouping_items
 
-    return msgspec.convert(bopp_data, type=annotation_cls)
+    try:
+        return msgspec.convert(bopp_data, type=annotation_cls)
+    except (msgspec.ValidationError, TypeError) as err:
+        raise BoppValidationError(
+            f"Validation failed while constructing annotation from DataFrame: {err}"
+        ) from err
 
 
 # ==========================================
@@ -1109,10 +1115,7 @@ def _resolve_extent_and_n(
     if isinstance(extent_or_annotation, BoppBase):
         extent = getattr(extent_or_annotation, "extent", None)
         if N is None:
-            lengths = extent_or_annotation._get_all_column_lengths(
-                getattr(extent_or_annotation, "payload", None), "Payload"
-            )
-            N = lengths[0] if lengths else 0
+            N = len(extent_or_annotation)
         return extent, N
     return extent_or_annotation, N
 
@@ -1195,16 +1198,25 @@ def infer_extent_bounds(
         elif kind == "uniform":
             start_time = getattr(extent, "start_time", 0.0)
             sampling_period = getattr(extent, "sampling_period", 1.0)
-            count = len(indices) if indices is not None else (N if N is not None else 0)
-            if count <= 0:
-                bounds[dim] = (None, None)
-            elif count == 1:
-                bounds[dim] = (start_time, start_time)
+            if indices is not None:
+                if not indices:
+                    bounds[dim] = (None, None)
+                else:
+                    bounds[dim] = (
+                        start_time + min(indices) * sampling_period,
+                        start_time + max(indices) * sampling_period,
+                    )
             else:
-                bounds[dim] = (
-                    start_time,
-                    start_time + (count - 1) * sampling_period,
-                )
+                count = N if N is not None else 0
+                if count <= 0:
+                    bounds[dim] = (None, None)
+                elif count == 1:
+                    bounds[dim] = (start_time, start_time)
+                else:
+                    bounds[dim] = (
+                        start_time,
+                        start_time + (count - 1) * sampling_period,
+                    )
 
     return bounds
 
@@ -1443,17 +1455,21 @@ def _is_disjoint_indices(extent: msgspec.Struct, indices: list[int] | None) -> b
             list
         )
         for x0, x1, x2, t, d in zip(c0, c1, c2, ts, ds):
-            spatial_groups[(x0, x1, x2)].append((t, t + d))
+            spatial_groups[(x0, x1, x2)].append((t, d))
 
         for intervals in spatial_groups.values():
             if len(intervals) <= 1:
                 continue
             intervals.sort()
-            max_end = intervals[0][1]
-            for s, e in intervals[1:]:
+            prev_s, prev_d = intervals[0]
+            max_end = prev_s + prev_d
+            for s, d in intervals[1:]:
                 if s < max_end:
                     return False
-                max_end = max(max_end, e)
+                if s == max_end and d == 0 and prev_d == 0:
+                    return False
+                max_end = max(max_end, s + d)
+                prev_d = d
         return True
 
     return True
@@ -1547,12 +1563,37 @@ def _is_exhaustive_indices(
         start_time = getattr(extent, "start_time", 0.0)
         sampling_period = getattr(extent, "sampling_period", 1.0)
         b_min, b_max = bounds.get("time", (None, None))
+        if indices is not None:
+            idx_set = set(indices)
+            min_idx = min(idx_set)
+            max_idx = max(idx_set)
+            first_t = start_time + min_idx * sampling_period
+            last_t = start_time + max_idx * sampling_period
+            if b_min is None:
+                b_min = first_t
+            if b_max is None:
+                b_max = last_t
+            if b_min > b_max or first_t > b_min or last_t < b_max:
+                return False
+            req_start = max(
+                min_idx, math.ceil((b_min - start_time) / sampling_period - 1e-9)
+            )
+            req_end = min(
+                max_idx, math.floor((b_max - start_time) / sampling_period + 1e-9)
+            )
+            if req_start > req_end:
+                return True
+            covered_count = sum(1 for i in idx_set if req_start <= i <= req_end)
+            return covered_count == (req_end - req_start + 1)
+
         first_t = start_time
         last_t = start_time + (count - 1) * sampling_period
         if b_min is None:
             b_min = first_t
         if b_max is None:
             b_max = last_t
+        if b_min > b_max:
+            return False
         return bool(first_t <= b_min and last_t >= b_max)
 
     # 1D Interval extents
@@ -1603,8 +1644,9 @@ def _is_exhaustive_indices(
             return False
         if b_min == b_max:
             return b_min in raw_vals
-        observed = set(raw_vals)
-        return all(k in observed for k in range(int(b_min), int(b_max) + 1))
+        lo, hi = int(b_min), int(b_max)
+        observed_in_range = {int(v) for v in raw_vals if lo <= v <= hi}
+        return len(observed_in_range) == (hi - lo + 1)
 
     # 2D Box extents (pixel_box, time_frequency_box)
     if tag in ("pixel_box", "time_frequency_box"):
@@ -1654,7 +1696,7 @@ def _is_exhaustive_indices(
             float_boxes,
             (float(x_min), float(x_max), float(y_min), float(y_max)),
         )
-        return abs(covered_area - target_area) < 1e-6
+        return math.isclose(covered_area, target_area, rel_tol=1e-9, abs_tol=1e-12)
 
     # Spatiotemporal intervals
     if tag in ("cartesian_time_interval", "spherical_time_interval"):
