@@ -1,9 +1,16 @@
+import importlib.util
+
 import numpy as np
 import pytest
 
 from bopp.core import create, validate
 from bopp.evaluation import _extract_events, _extract_intervals, _extract_labels
-from bopp.exceptions import BoppArgumentError, BoppArrayError, BoppValidationError
+from bopp.exceptions import (
+    BoppArgumentError,
+    BoppArrayError,
+    BoppIOError,
+    BoppValidationError,
+)
 from bopp.io import load_bopp_csv, save_bopp_csv
 from bopp.registries.v1 import EXTENT_TYPE_REGISTRY
 from bopp.transforms import filter_by, to_times, trim
@@ -421,7 +428,14 @@ def test_dataframe_roundtrip_new_extents(extent_type, extent_kwargs):
         value=["v1", "v2", "v3"],
         **extent_kwargs,
     )
+    has_pandas = importlib.util.find_spec("pandas") is not None
     for backend in ("pandas", "polars"):
+        if backend == "pandas" and not has_pandas:
+            with pytest.raises(
+                BoppIOError, match="pandas is required for backend='pandas'"
+            ):
+                to_dataframe(ann, backend=backend)
+            continue
         ann_df = to_dataframe(ann, backend=backend)
         if extent_type == "time_uniform":
             assert ann_df.header["extent"]["extent_type"] == "time_uniform"

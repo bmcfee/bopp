@@ -749,7 +749,10 @@ def load_bopp_csv(
             try:
                 import pandas as pd
             except ImportError as err:
-                raise BoppIOError("pandas is required for backend='pandas'") from err
+                raise BoppIOError(
+                    "pandas is required for backend='pandas'. "
+                    "Install optional dataframe dependencies with `pip install 'bopp[dataframe]'`."
+                ) from err
 
             if not header_line.strip():
                 df = pd.DataFrame()

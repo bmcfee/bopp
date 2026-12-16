@@ -564,14 +564,18 @@ def to_dataframe(
         try:
             import pandas as pd
         except ImportError as err:
-            raise BoppIOError("pandas is required for backend='pandas'") from err
+            raise BoppIOError(
+                f"pandas is required for backend={backend!r}. "
+                "Install optional dataframe dependencies with `pip install 'bopp[dataframe]'`."
+            ) from err
 
         if backend == "pandas-pyarrow":
             try:
                 import pyarrow  # noqa: F401
             except ImportError as err:
                 raise BoppIOError(
-                    "pyarrow is required for backend='pandas-pyarrow'"
+                    "pyarrow is required for backend='pandas-pyarrow'. "
+                    "Install optional dataframe dependencies with `pip install 'bopp[dataframe]'`."
                 ) from err
 
             df_pd = pd.DataFrame(data).convert_dtypes(dtype_backend="pyarrow")
